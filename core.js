@@ -296,6 +296,248 @@ function getWorkDaysConfig() {
   };
 }
 
+/* ----------------------------- Цвета плашек ------------------------------ */
+
+/** Десять базовых цветов плашек: id, подпись, фон, контрастный текст. */
+const TASK_COLORS = [
+  { id: 'blue', label: 'Синий', bg: '#3b6ef0', fg: '#ffffff' },
+  { id: 'green', label: 'Зелёный', bg: '#1f9d55', fg: '#ffffff' },
+  { id: 'purple', label: 'Фиолетовый', bg: '#7c5cf0', fg: '#ffffff' },
+  { id: 'red', label: 'Красный', bg: '#e0524d', fg: '#ffffff' },
+  { id: 'orange', label: 'Оранжевый', bg: '#e0812e', fg: '#ffffff' },
+  { id: 'yellow', label: 'Жёлтый', bg: '#e0b73a', fg: '#33280a' },
+  { id: 'teal', label: 'Бирюзовый', bg: '#17a2a2', fg: '#ffffff' },
+  { id: 'pink', label: 'Розовый', bg: '#d9578f', fg: '#ffffff' },
+  { id: 'gray', label: 'Серый', bg: '#6b7280', fg: '#ffffff' },
+  { id: 'brown', label: 'Коричневый', bg: '#8b5a3c', fg: '#ffffff' }
+];
+
+/** Информация о цвете по id. null — цвета нет, плашка нейтральная. */
+function taskColorInfo(id) {
+  const key = typeof id === 'string' ? id : '';
+  return TASK_COLORS.find((item) => item.id === key) || null;
+}
+
+/** Цвет из файла: принимаем только из списка базовых, иначе считаем, что цвета нет. */
+function normalizeColor(raw) {
+  return taskColorInfo(raw) ? raw : '';
+}
+
+/* -------------------------------- Группы --------------------------------- */
+
+/** Группа: название + цвет из базовой палитры. */
+function createGroup(name, color) {
+  return {
+    id: uid('g'),
+    name: String(name || 'Группа').slice(0, 200),
+    color: normalizeColor(color) || 'blue'
+  };
+}
+
+function normalizeGroup(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = String(raw.name || '').trim();
+  if (!name) return null;
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : uid('g'),
+    name: name.slice(0, 200),
+    color: normalizeColor(raw.color) || 'blue'
+  };
+}
+
+function findGroupById(id) {
+  const key = typeof id === 'string' ? id : '';
+  if (!key) return null;
+  const list = Array.isArray(state.groups) ? state.groups : [];
+  return list.find((group) => group.id === key) || null;
+}
+
+/** Цвет плашки: если выбрана группа — её цвет, иначе свой, иначе нейтральная. */
+function resolveTaskColor(task) {
+  if (!task) return '';
+  const group = task.group ? findGroupById(task.group) : null;
+  if (group && group.color) return group.color;
+  return normalizeColor(task.color);
+}
+
+/** Сколько задач привязано к группе (для подтверждения удаления). */
+function countTasksInGroup(groupId) {
+  let count = 0;
+  state.projects.forEach((project) => {
+    walkTasks(project.tasks, (task) => {
+      if (task.group === groupId) count += 1;
+    });
+  });
+  return count;
+}
+
+/** Удаление группы: привязка снимается, задачи остаются и сохраняют цвет. */
+function deleteGroup(groupId) {
+  const index = state.groups.findIndex((group) => group.id === groupId);
+  if (index < 0) return false;
+  const removed = state.groups[index];
+  state.groups.splice(index, 1);
+  state.projects.forEach((project) => {
+    walkTasks(project.tasks, (task) => {
+      if (task.group === groupId) {
+        task.group = '';
+        task.color = normalizeColor(removed.color);
+      }
+    });
+  });
+  (Array.isArray(state.events) ? state.events : []).forEach((event) => {
+    if (event.group === groupId) {
+      event.group = '';
+      event.color = normalizeColor(removed.color);
+    }
+  });
+  return true;
+}
+
+/* ------------------------------- События --------------------------------- */
+
+/** Режимы повтора события и их подписи. */
+const EVENT_REPEAT = ['none', 'daily', 'weekly', 'monthly', 'custom'];
+const EVENT_REPEAT_LABEL = {
+  none: 'Не повторять',
+  daily: 'Ежедневно',
+  weekly: 'Еженедельно',
+  monthly: 'Ежемесячно',
+  custom: 'По выбранным дням недели'
+};
+
+function isValidTime(value) {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+/** Номер дня недели: 1 — понедельник, 7 — воскресенье. */
+function weekdayNumber(date) {
+  return ((date.getDay() + 6) % 7) + 1;
+}
+
+/** Приводит список дней недели к виду [1..7] без повторов. */
+function normalizeRepeatDays(list) {
+  const days = [];
+  (Array.isArray(list) ? list : []).forEach((value) => {
+    const day = Number(value);
+    if (day >= 1 && day <= 7 && days.indexOf(day) < 0) days.push(day);
+  });
+  return days.sort((a, b) => a - b);
+}
+
+function createEvent(title, date, options) {
+  const opts = options || {};
+  return {
+    id: uid('e'),
+    title: String(title || 'Событие').slice(0, 200),
+    date: isValidISODate(date) ? date : todayISO(),
+    time: isValidTime(opts.time) ? opts.time : '',
+    color: normalizeColor(opts.color),
+    group: typeof opts.group === 'string' ? opts.group : '',
+    note: String(opts.note || '').slice(0, 2000),
+    repeat: EVENT_REPEAT.indexOf(opts.repeat) >= 0 ? opts.repeat : 'none',
+    repeatDays: normalizeRepeatDays(opts.repeatDays),
+    skipDates: []
+  };
+}
+
+function normalizeEvent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title || '').trim();
+  if (!title) return null;
+  const repeat = EVENT_REPEAT.indexOf(raw.repeat) >= 0 ? raw.repeat : 'none';
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : uid('e'),
+    title: title.slice(0, 200),
+    date: isValidISODate(raw.date) ? raw.date : todayISO(),
+    time: isValidTime(raw.time) ? raw.time : '',
+    color: normalizeColor(raw.color),
+    group: typeof raw.group === 'string' ? raw.group.slice(0, 80) : '',
+    note: String(raw.note || '').slice(0, 2000),
+    repeat: repeat,
+    repeatDays: repeat === 'custom' ? normalizeRepeatDays(raw.repeatDays) : [],
+    skipDates: (Array.isArray(raw.skipDates) ? raw.skipDates : []).filter(isValidISODate).slice(0, 400)
+  };
+}
+
+function findEventById(id) {
+  const key = typeof id === 'string' ? id : '';
+  if (!key) return null;
+  const list = Array.isArray(state.events) ? state.events : [];
+  return list.find((event) => event.id === key) || null;
+}
+
+/** Цвет плашки события: у группы приоритет, иначе свой, иначе нейтральная. */
+function resolveEventColor(event) {
+  if (!event) return '';
+  const group = event.group ? findGroupById(event.group) : null;
+  if (group && group.color) return group.color;
+  return normalizeColor(event.color);
+}
+
+/** Попадает ли событие на дату — с учётом правила повтора и исключений. */
+function eventOccursOn(event, iso) {
+  if (!event || !isValidISODate(iso)) return false;
+  if ((event.skipDates || []).indexOf(iso) >= 0) return false;
+  if (event.date === iso) return true;
+  if (!event.repeat || event.repeat === 'none') return false;
+  if (iso < event.date) return false;
+  const from = parseISODate(event.date);
+  const to = parseISODate(iso);
+  if (!from || !to) return false;
+  if (event.repeat === 'daily') return true;
+  if (event.repeat === 'weekly') return from.getDay() === to.getDay();
+  if (event.repeat === 'monthly') return from.getDate() === to.getDate();
+  if (event.repeat === 'custom') return normalizeRepeatDays(event.repeatDays).indexOf(weekdayNumber(to)) >= 0;
+  return false;
+}
+
+/** События на дату, отсортированные по времени (без времени — в конце). */
+function eventsOnDate(iso) {
+  const list = (Array.isArray(state.events) ? state.events : []).filter((event) => eventOccursOn(event, iso));
+  return list.sort((a, b) => {
+    const ta = a.time || '99:99';
+    const tb = b.time || '99:99';
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return a.title.localeCompare(b.title, 'ru');
+  });
+}
+
+/** Сколько вхождений события попадает в диапазон дат включительно. */
+function eventOccurrenceCount(event, fromISO, toISOValue) {
+  const from = parseISODate(fromISO);
+  const to = parseISODate(toISOValue);
+  if (!event || !from || !to) return 0;
+  let count = 0;
+  for (let time = from.getTime(); time <= to.getTime(); time += DAY_MS) {
+    if (eventOccursOn(event, toISODate(new Date(time)))) count += 1;
+  }
+  return count;
+}
+
+/** Удаление одного вхождения: дата уходит в исключения серии. */
+function skipEventOccurrence(eventId, iso) {
+  const event = findEventById(eventId);
+  if (!event || !isValidISODate(iso)) return false;
+  if (!Array.isArray(event.skipDates)) event.skipDates = [];
+  if (event.skipDates.indexOf(iso) < 0) event.skipDates.push(iso);
+  return true;
+}
+
+/** Удаление всей серии. */
+function deleteEvent(eventId) {
+  const list = Array.isArray(state.events) ? state.events : [];
+  const index = list.findIndex((event) => event.id === eventId);
+  if (index < 0) return false;
+  list.splice(index, 1);
+  return true;
+}
+
+/** Сколько событий привязано к группе (для подтверждения удаления группы). */
+function countEventsInGroup(groupId) {
+  return (Array.isArray(state.events) ? state.events : []).filter((event) => event.group === groupId).length;
+}
+
 /* ------------------------------- Модель данных --------------------------- */
 
 function createTask(title) {
@@ -305,6 +547,8 @@ function createTask(title) {
     note: '',
     done: false,
     priority: 'medium',
+    color: '',
+    group: '',
     deadline: '',
     planMinutes: 0,
     factMinutes: 0,
@@ -334,6 +578,8 @@ function normalizeTask(raw) {
     note: String(raw.note || '').slice(0, 8000),
     done: !!raw.done,
     priority: (raw.priority === 'low' || raw.priority === 'high') ? raw.priority : 'medium',
+    color: normalizeColor(raw.color),
+    group: typeof raw.group === 'string' ? raw.group.slice(0, 80) : '',
     deadline: isValidISODate(raw.deadline) ? raw.deadline : '',
     planMinutes: normalizeMinutes(raw.planMinutes, raw.planHours),
     factMinutes: normalizeMinutes(raw.factMinutes, raw.factHours),
@@ -360,6 +606,8 @@ function normalizeState(raw) {
   const clean = {
     version: DATA_VERSION,
     projects: [],
+    groups: [],
+    events: [],
     activeProjectId: null,
     settings: {
       theme: 'dark',
@@ -378,6 +626,12 @@ function normalizeState(raw) {
   if (raw && typeof raw === 'object') {
     if (Array.isArray(raw.projects)) {
       clean.projects = raw.projects.map(normalizeProject).filter(Boolean);
+    }
+    if (Array.isArray(raw.groups)) {
+      clean.groups = raw.groups.map(normalizeGroup).filter(Boolean).slice(0, 200);
+    }
+    if (Array.isArray(raw.events)) {
+      clean.events = raw.events.map(normalizeEvent).filter(Boolean).slice(0, 4000);
     }
     if (raw.settings && typeof raw.settings === 'object') {
       clean.settings.theme = raw.settings.theme === 'light' ? 'light' : 'dark';

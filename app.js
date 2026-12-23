@@ -381,6 +381,7 @@ function openSettings() {
   $('#settingsNotifications').checked = !!state.settings.notifications;
   updatePermissionUi();
   updateTrashButton();
+  renderGroupsList();
   openDialog('settingsDialog');
 }
 

@@ -28,7 +28,8 @@ const ICONS = {
   indent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8 7 12 3 16"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="18" x2="3" y2="18"/></svg>',
   outdent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 8 3 12 7 16"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="18" x2="3" y2="18"/></svg>',
   today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="8.5 15 11 17.5 15.5 13"/></svg>',
-  restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>'
+  restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7.5" y1="14" x2="7.5" y2="17.5"/><line x1="12" y1="14" x2="12" y2="17.5"/><line x1="16.5" y1="14" x2="16.5" y2="17.5"/></svg>'
 };
 
 /* Состояние интерфейса (в localStorage не пишется) */
@@ -38,18 +39,35 @@ const ui = {
   editingProjectId: null,
   editingTaskId: null,
   editingTaskProjectId: null,
-  view: state.settings.view === 'today' ? 'today' : 'project'
+  editingEventId: null,
+  editingEventDate: '',
+  editingEventOccurrence: '',
+  view: state.settings.view === 'today' ? 'today' : 'project',
+  groupFilter: '',
+  colorFilter: '',
+  quickEventColor: '',
+  quickEventGroup: '',
+  miniCursor: null,
+  miniDay: '',
+  calendar: { view: 'month', cursor: null, day: '', hiddenGroups: [], hiddenColors: [] }
 };
 let searchTimer = null;
 
 /* ============================== Рендер ============================== */
 
 function renderAll() {
+  refreshTodayHighlight();
   renderSidebar();
   if (ui.view === 'today') renderTodayView();
   else renderProjectView();
   renderTimerPill();
   updateTimerDisplays();
+  renderPlannerFilters();
+  const calDialog = document.getElementById('calendarDialog');
+  if (calDialog && calDialog.open) {
+    renderCalendar();
+    renderCalendarDay();
+  }
 }
 
 function renderSidebar() {
@@ -60,9 +78,15 @@ function renderSidebar() {
     + '<span class="today-name">Сегодня</span>'
     + (today.total ? '<span class="today-badge">' + today.total + '</span>' : '')
     + '</button>';
+  const calendarHtml = '<button type="button" class="project-item today-item" data-act="open-calendar">'
+    + '<span class="today-icon">' + ICONS.calendar + '</span>'
+    + '<span class="today-name">Календарь</span>'
+    + '</button>'
+    + '<div class="mini-cal" id="miniCal"></div>';
 
   if (!state.projects.length) {
-    list.innerHTML = todayHtml + '<div class="side-empty">Пока нет проектов.<br>Нажмите «+», чтобы создать первый.</div>';
+    list.innerHTML = todayHtml + calendarHtml + '<div class="side-empty">Пока нет проектов.<br>Нажмите «+», чтобы создать первый.</div>';
+    renderMiniCalendar();
     return;
   }
 
@@ -84,7 +108,8 @@ function renderSidebar() {
       + '</div>';
   }).join('');
 
-  list.innerHTML = todayHtml + projectsHtml;
+  list.innerHTML = todayHtml + calendarHtml + projectsHtml;
+  renderMiniCalendar();
 }
 
 function renderProjectView() {
@@ -201,7 +226,7 @@ function todayRowHtml(entry, groupKey) {
   return '<div class="today-row' + (groupKey === 'overdue' ? ' overdue' : '') + '" data-task="' + task.id + '" data-project="' + entry.project.id + '">'
     + '<button class="check-btn" data-act="today-done" role="checkbox" aria-checked="false" aria-label="Отметить выполненной"></button>'
     + '<div class="today-main" data-act="today-open">'
-    + '<div class="today-task">' + escapeHtml(task.title) + '</div>'
+    + '<div class="today-task"><span class="plaque ' + taskPlaqueClass(task) + '">' + escapeHtml(task.title) + '</span></div>'
     + '<div class="today-path"><span class="today-project">' + escapeHtml(entry.project.name) + '</span>'
     + (entry.path.length ? ' › ' + entry.path.map((parent) => escapeHtml(parent.title)).join(' › ') : '')
     + '</div>'
@@ -360,7 +385,9 @@ function dayBarsHtml() {
 function computeVisibility(project) {
   const query = ui.search.trim().toLowerCase();
   const filter = ui.filter;
-  const isFiltered = !!query || filter !== 'all';
+  const groupFilter = ui.groupFilter || '';
+  const colorFilter = ui.colorFilter || '';
+  const isFiltered = !!query || filter !== 'all' || !!groupFilter || !!colorFilter;
   const visible = new Set();
 
   const matches = (task) => {
@@ -371,6 +398,8 @@ function computeVisibility(project) {
     if (filter === 'active' && task.done) return false;
     if (filter === 'done' && !task.done) return false;
     if (filter === 'overdue' && !isOverdueTask(task)) return false;
+    if (groupFilter && task.group !== groupFilter) return false;
+    if (colorFilter && resolveTaskColor(task) !== colorFilter) return false;
     return true;
   };
 
@@ -391,7 +420,8 @@ function computeVisibility(project) {
 function taskTreeHtml(project) {
   if (!project.tasks.length) {
     return '<div class="tree-empty"><span>В этом проекте пока нет задач</span>'
-      + '<button class="btn primary small" data-act="add-root-task">' + ICONS.plus + 'Добавить задачу</button></div>';
+      + '<button class="btn primary small" data-act="add-root-task">' + ICONS.plus + 'Добавить задачу</button></div>'
+      + quickTaskAddHtml();
   }
 
   const visibility = computeVisibility(project);
@@ -409,7 +439,7 @@ function taskTreeHtml(project) {
   if (!html.trim()) {
     return '<div class="no-results">Ничего не найдено. Измените запрос или фильтр.</div>';
   }
-  return html;
+  return html + quickTaskAddHtml();
 }
 
 function taskRowHtml(task, depth, query, filtered) {
@@ -439,13 +469,19 @@ function taskRowHtml(task, depth, query, filtered) {
     + (task.done ? ICONS.check : '') + '</button>'
     + '<div class="t-main" data-act="edit">'
     + '<div class="t-title-wrap">'
-    + '<div class="t-title">' + highlightText(task.title, query) + '</div>'
+    + '<div class="t-title"><span class="plaque ' + taskPlaqueClass(task) + '">' + highlightText(task.title, query) + '</span></div>'
     + (task.note ? '<div class="t-note">' + highlightText(firstLine(task.note), query) + '</div>' : '')
     + '</div>'
     + '<div class="t-meta">' + rowChips(task, stats, hasChildren) + '</div>'
     + '</div>'
     + actions
     + '</div>';
+}
+
+/** Класс плашки названия задачи: цвет группы или свой цвет, иначе нейтральная. */
+function taskPlaqueClass(task) {
+  const color = taskColorInfo(resolveTaskColor(task));
+  return color ? 'c-' + color.id : 'neutral';
 }
 
 function rowChips(task, stats, hasChildren) {
@@ -570,6 +606,7 @@ function confirmDialog(options) {
     message: '',
     confirmText: 'Удалить',
     cancelText: 'Отмена',
+    altText: '',
     danger: true
   }, options || {});
 
@@ -582,6 +619,9 @@ function confirmDialog(options) {
     okBtn.textContent = opts.confirmText;
     cancelBtn.textContent = opts.cancelText;
     okBtn.className = 'btn ' + (opts.danger ? 'danger' : 'primary');
+    const altBtn = $('#confirmAlt');
+    altBtn.textContent = opts.altText || 'Только это';
+    altBtn.classList.toggle('hidden', !opts.altText);
 
     let settled = false;
     const finish = (value) => {
@@ -589,12 +629,15 @@ function confirmDialog(options) {
       settled = true;
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
+      altBtn.removeEventListener('click', onAlt);
       dlg.removeEventListener('close', onClose);
       if (dlg.open) dlg.close();
       resolve(value);
     };
     const onOk = () => finish(true);
     const onCancel = () => finish(false);
+    const onAlt = () => finish('alt');
+    altBtn.addEventListener('click', onAlt);
     const onClose = () => finish(false);
 
     okBtn.addEventListener('click', onOk);
@@ -678,6 +721,623 @@ function openDialog(id) {
 function closeDialog(id) {
   const dlg = document.getElementById(id);
   if (dlg && dlg.open) dlg.close();
+}
+
+/* ============================== Календарь ============================== */
+
+const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const WEEKDAY_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+/** Понедельник недели, в которую попадает дата. */
+function startOfWeek(date) {
+  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const shift = (copy.getDay() + 6) % 7;
+  copy.setDate(copy.getDate() - shift);
+  return copy;
+}
+
+function openCalendar() {
+  if (!ui.calendar.cursor) ui.calendar.cursor = new Date();
+  /* сначала показываем окно, иначе сетка ещё без размеров и предел плашек посчитать нельзя */
+  openDialog('calendarDialog');
+  renderCalendar();
+}
+
+function setCalendarView(view) {
+  ui.calendar.view = view === 'week' ? 'week' : 'month';
+  renderCalendar();
+}
+
+function moveCalendar(step) {
+  const cursor = ui.calendar.cursor || new Date();
+  if (ui.calendar.view === 'week') {
+    cursor.setDate(cursor.getDate() + step * 7);
+  } else {
+    cursor.setDate(1);
+    cursor.setMonth(cursor.getMonth() + step);
+  }
+  ui.calendar.cursor = cursor;
+  renderCalendar();
+}
+
+function goCalendarToday() {
+  ui.calendar.cursor = new Date();
+  renderCalendar();
+}
+
+function calendarTitle() {
+  const cursor = ui.calendar.cursor || new Date();
+  if (ui.calendar.view === 'week') {
+    const from = startOfWeek(cursor);
+    const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+    const tail = to.getDate() + ' ' + MONTH_NAMES[to.getMonth()].toLowerCase().slice(0, 3) + '. ' + to.getFullYear();
+    if (from.getMonth() === to.getMonth()) return from.getDate() + ' – ' + tail;
+    return from.getDate() + ' ' + MONTH_NAMES[from.getMonth()].toLowerCase().slice(0, 3) + '. – ' + tail;
+  }
+  return MONTH_NAMES[cursor.getMonth()] + ' ' + cursor.getFullYear();
+}
+
+/** Сколько недель занимает месяц (4–6 строк). */
+function monthRowsCount(cursor) {
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+  return Math.ceil((offset + days) / 7);
+}
+
+/**
+ * Сколько плашек влезает в клетку месяца при высоте сетки gridHeight и rows строках.
+ * Метрики повторяют CSS: обычная плашка ~14.5px, плотная ~12px, строка «+N» ~13px.
+ */
+function monthPlaqueMetric(gridHeight, rows, dense) {
+  const safeRows = Math.max(1, Number(rows) || 6);
+  const rowHeight = ((Number(gridHeight) || 0) - (safeRows - 1) * 5) / safeRows;
+  const used = dense ? 34 : 44;
+  const perPlaque = dense ? 16.4 : 20.1;
+  return Math.floor((rowHeight - used) / perPlaque);
+}
+
+/** Предел плашек: обычный режим, а если четыре не влезают — плотный. */
+function monthPlaqueLimit(gridHeight, rows) {
+  const normal = monthPlaqueMetric(gridHeight, rows, false);
+  if (normal >= 4) return Math.min(6, normal);
+  const dense = monthPlaqueMetric(gridHeight, rows, true);
+  if (dense >= 4) return Math.min(6, dense);
+  return Math.max(2, Math.min(6, Math.max(normal, dense)));
+}
+
+/** Нужен ли плотный режим (иначе четыре плашки не поместятся). */
+function monthGridDense(gridHeight, rows) {
+  return monthPlaqueMetric(gridHeight, rows, false) < 4 && monthPlaqueMetric(gridHeight, rows, true) >= 4;
+}
+
+/** Сетка месяца или недели. */
+function renderCalendar() {
+  const dialog = document.getElementById('calendarDialog');
+  if (!dialog) return;
+  if (!ui.calendar.cursor) ui.calendar.cursor = new Date();
+  renderCalendarFilters();
+  const cursor = ui.calendar.cursor;
+  const isWeek = ui.calendar.view === 'week';
+
+  const title = document.getElementById('calTitle');
+  if (title) title.textContent = calendarTitle();
+
+  const head = document.getElementById('calGridHead');
+  if (head) head.innerHTML = WEEKDAY_SHORT.map((name) => '<div class="cal-wd">' + name + '</div>').join('');
+
+  document.querySelectorAll('#calendarDialog [data-view]').forEach((button) => {
+    button.classList.toggle('active', (button.dataset.view === 'week') === isWeek);
+  });
+
+  const grid = document.getElementById('calGrid');
+  if (!grid) return;
+  const cells = [];
+  let rows = 1;
+  if (isWeek) {
+    const from = startOfWeek(cursor);
+    for (let i = 0; i < 7; i += 1) cells.push(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i));
+  } else {
+    rows = monthRowsCount(cursor);
+    const from = startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+    for (let i = 0; i < rows * 7; i += 1) cells.push(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i));
+  }
+
+  const dense = !isWeek && monthGridDense(grid.clientHeight, rows);
+  const limit = isWeek ? 8 : monthPlaqueLimit(grid.clientHeight, rows);
+  const today = todayISO();
+  grid.className = 'cal-grid' + (isWeek ? ' week' : '') + (dense ? ' dense' : '');
+  grid.innerHTML = cells.map((date) => calendarCellHtml(date, isWeek, today, limit)).join('');
+}
+
+function calendarCellHtml(date, isWeek, today, limitArg) {
+  const iso = toISODate(date);
+  const cursor = ui.calendar.cursor || new Date();
+  const outside = !isWeek && date.getMonth() !== cursor.getMonth();
+  const classes = ['cal-cell'];
+  if (outside) classes.push('outside');
+  if (iso === today) classes.push('today');
+  if (isWeek) classes.push('week');
+  classes.push('clickable');
+
+  const events = eventsOnDate(iso).filter(eventVisibleInCalendar);
+  const limit = Math.max(1, Number(limitArg) || 3);
+  let eventsHtml = '';
+  events.slice(0, limit).forEach((event) => {
+    eventsHtml += '<span class="cal-ev plaque ' + eventPlaqueClass(event) + '" title="'
+      + escapeHtml(event.title + (event.time ? ' · ' + event.time : '')) + '">' + escapeHtml(event.title) + '</span>';
+  });
+  if (events.length > limit) {
+    const hidden = events.slice(limit);
+    const names = hidden.slice(0, 8).map((event) => event.title);
+    const hiddenTitle = 'Скрыто: ' + names.join(', ')
+      + (hidden.length > names.length ? ' и ещё ' + (hidden.length - names.length) : '');
+    eventsHtml += '<span class="cal-more" title="' + escapeHtml(hiddenTitle) + '">+' + hidden.length + '</span>';
+  }
+
+  return '<div class="' + classes.join(' ') + '" data-act="cal-cell" data-date="' + iso + '">'
+    + '<div class="cal-daytop"><span class="cal-daynum">' + date.getDate() + '</span>'
+    + (events.length ? '<span class="cal-count">' + events.length + '</span>' : '')
+    + '</div>'
+    + '<div class="cal-events" data-events="' + iso + '">' + eventsHtml + '</div>'
+    + '</div>';
+}
+
+/** Класс плашки события: цвет группы или свой цвет, иначе нейтральная. */
+function eventPlaqueClass(event) {
+  const color = taskColorInfo(resolveEventColor(event));
+  return color ? 'c-' + color.id : 'neutral';
+}
+
+/** Показывать ли событие в календаре (фильтры по группам и цветам). */
+function eventVisibleInCalendar(event) {
+  if (!event) return false;
+  if (event.group && ui.calendar.hiddenGroups.indexOf(event.group) >= 0) return false;
+  const color = resolveEventColor(event);
+  if (color && ui.calendar.hiddenColors.indexOf(color) >= 0) return false;
+  return true;
+}
+
+/** Панель фильтров над сеткой календаря. */
+function renderCalendarFilters() {
+  const box = document.getElementById('calFilters');
+  if (!box) return;
+  const usedColors = [];
+  (Array.isArray(state.events) ? state.events : []).forEach((event) => {
+    const color = resolveEventColor(event);
+    if (color && usedColors.indexOf(color) < 0) usedColors.push(color);
+  });
+  if (!state.groups.length && !usedColors.length) {
+    box.innerHTML = '';
+    return;
+  }
+  let html = '<span class="cal-filter-label">Фильтр:</span>';
+  state.groups.forEach((group) => {
+    const info = taskColorInfo(group.color) || TASK_COLORS[0];
+    const off = ui.calendar.hiddenGroups.indexOf(group.id) >= 0;
+    html += '<button type="button" class="cal-chip' + (off ? ' off' : '') + '" data-act="cal-filter-group" data-id="' + group.id + '">'
+      + '<span class="group-dot" style="--sw: ' + info.bg + '"></span>' + escapeHtml(group.name) + '</button>';
+  });
+  usedColors.forEach((colorId) => {
+    const info = taskColorInfo(colorId);
+    if (!info) return;
+    const off = ui.calendar.hiddenColors.indexOf(colorId) >= 0;
+    html += '<button type="button" class="cal-chip' + (off ? ' off' : '') + '" data-act="cal-filter-color" data-id="' + colorId + '">'
+      + '<span class="group-dot" style="--sw: ' + info.bg + '"></span>' + info.label + '</button>';
+  });
+  const active = ui.calendar.hiddenGroups.length + ui.calendar.hiddenColors.length;
+  if (active) {
+    html += '<button type="button" class="btn ghost small" data-act="cal-filter-reset">Сбросить (' + active + ')</button>';
+  }
+  box.innerHTML = html;
+}
+
+/** Фильтры планера: группы, цвета и кнопка сброса. */
+function renderPlannerFilters() {
+  const groupSelect = document.getElementById('groupFilterSelect');
+  const colorSelect = document.getElementById('colorFilterSelect');
+  if (groupSelect) {
+    let html = '<option value="">Все группы</option>';
+    state.groups.forEach((group) => {
+      html += '<option value="' + group.id + '">' + escapeHtml(group.name) + '</option>';
+    });
+    groupSelect.innerHTML = html;
+    groupSelect.value = findGroupById(ui.groupFilter) ? ui.groupFilter : '';
+    ui.groupFilter = groupSelect.value;
+    groupSelect.classList.toggle('hidden', !state.groups.length);
+  }
+  if (colorSelect) {
+    let html = '<option value="">Все цвета</option>';
+    TASK_COLORS.forEach((color) => {
+      html += '<option value="' + color.id + '">' + color.label + '</option>';
+    });
+    colorSelect.innerHTML = html;
+    colorSelect.value = taskColorInfo(ui.colorFilter) ? ui.colorFilter : '';
+    ui.colorFilter = colorSelect.value;
+  }
+  const reset = document.getElementById('btnFilterReset');
+  if (reset) {
+    const active = !!(ui.groupFilter || ui.colorFilter || ui.filter !== 'all');
+    reset.classList.toggle('hidden', !active);
+  }
+}
+
+/** Панель дня: список событий, добавление, правка и удаление. */
+function openCalendarDay(iso) {
+  ui.calendar.day = isValidISODate(iso) ? iso : '';
+  renderCalendarDay();
+}
+
+function closeCalendarDay() {
+  ui.calendar.day = '';
+  renderCalendarDay();
+}
+
+function renderCalendarDay() {
+  const side = document.getElementById('calSide');
+  if (!side) return;
+  const iso = ui.calendar.day;
+  if (!iso) {
+    side.classList.remove('open');
+    side.innerHTML = '';
+    return;
+  }
+  side.classList.add('open');
+  side.innerHTML = dayPanelHtml(iso, false);
+}
+
+/** Разметка панели дня — общая для большой панели и поповера мини-календаря. */
+function dayPanelHtml(iso, forPopover) {
+  const allEvents = eventsOnDate(iso);
+  const events = allEvents.filter(eventVisibleInCalendar);
+  const hiddenCount = allEvents.length - events.length;
+  const date = parseISODate(iso);
+  const weekday = date ? WEEKDAY_SHORT[weekdayNumber(date) - 1] : '';
+  const closeAct = forPopover ? 'mini-pop-close' : 'cal-day-close';
+  let html = '<div class="cal-side-head">'
+    + '<h3>' + fmtDateHuman(iso) + ' · ' + weekday + '</h3>'
+    + '<button type="button" class="icon-btn" data-act="' + closeAct + '" title="Закрыть" aria-label="Закрыть">✕</button>'
+    + '</div>'
+    + '<button type="button" class="btn primary small" data-act="event-add" data-date="' + iso + '">' + ICONS.plus + 'Добавить событие</button>'
+    + quickEventAddHtml(forPopover ? 'miniQuickInput' : 'calQuickInput')
+    + (hiddenCount ? '<div class="cal-side-hidden">Скрыто фильтром: ' + hiddenCount + '</div>' : '')
+    + '<div class="cal-side-list">';
+  if (!events.length) {
+    html += '<div class="cal-side-empty">'
+      + (hiddenCount ? 'Все события этого дня скрыты фильтром.' : 'На этот день событий нет.')
+      + '</div>';
+  }
+  events.forEach((event) => {
+    const info = taskColorInfo(resolveEventColor(event));
+    html += '<div class="cal-side-row" data-event="' + event.id + '" data-date="' + iso
+      + '" style="--ev: ' + (info ? info.bg : 'transparent') + '">'
+      + '<div class="cal-side-main">'
+      + '<span class="cal-side-title plaque ' + eventPlaqueClass(event) + '">' + escapeHtml(event.title) + '</span>'
+      + '<div class="cal-side-meta">'
+      + '<span class="cal-side-time">' + (event.time || 'весь день') + '</span>'
+      + (event.repeat && event.repeat !== 'none' ? '<span class="cal-side-rep">' + EVENT_REPEAT_LABEL[event.repeat] + '</span>' : '')
+      + (event.note ? '<span class="cal-side-note">' + escapeHtml(firstLine(event.note)) + '</span>' : '')
+      + '</div>'
+      + '</div>'
+      + '<div class="cal-side-actions">'
+      + '<button type="button" class="icon-btn" data-act="event-edit" title="Изменить" aria-label="Изменить событие">' + ICONS.edit + '</button>'
+      + '<button type="button" class="icon-btn" data-act="event-delete" title="Удалить" aria-label="Удалить событие">' + ICONS.trash + '</button>'
+      + '</div>'
+      + '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+/* ------------------------ Мини-календарь в сайдбаре ---------------------- */
+
+function miniCalendarHtml() {
+  const cursor = ui.miniCursor || new Date();
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+  const today = todayISO();
+  let html = '<div class="mini-head">'
+    + '<button type="button" class="mini-nav" data-act="mini-prev" aria-label="Предыдущий месяц">‹</button>'
+    + '<span class="mini-title">' + MONTH_NAMES[cursor.getMonth()] + ' ' + cursor.getFullYear() + '</span>'
+    + '<button type="button" class="mini-nav" data-act="mini-next" aria-label="Следующий месяц">›</button>'
+    + '</div><div class="mini-grid">';
+  WEEKDAY_SHORT.forEach((name) => {
+    html += '<span class="mini-wd">' + name.slice(0, 2) + '</span>';
+  });
+  for (let i = 0; i < offset; i += 1) html += '<span class="mini-day blank"></span>';
+  for (let day = 1; day <= days; day += 1) {
+    const iso = toISODate(new Date(cursor.getFullYear(), cursor.getMonth(), day));
+    const hasEvents = eventsOnDate(iso).filter(eventVisibleInCalendar).length > 0;
+    const classes = ['mini-day'];
+    if (iso === today) classes.push('today');
+    if (hasEvents) classes.push('has');
+    if (iso === ui.miniDay) classes.push('open');
+    html += '<button type="button" class="' + classes.join(' ') + '" data-act="mini-day" data-date="' + iso + '">' + day + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderMiniCalendar() {
+  const box = document.getElementById('miniCal');
+  if (box) box.innerHTML = miniCalendarHtml();
+}
+
+function moveMiniCalendar(step) {
+  const cursor = ui.miniCursor || new Date();
+  cursor.setDate(1);
+  cursor.setMonth(cursor.getMonth() + step);
+  ui.miniCursor = cursor;
+  closeMiniDay();
+  renderMiniCalendar();
+}
+
+function openMiniDay(iso) {
+  ui.miniDay = isValidISODate(iso) ? iso : '';
+  renderMiniCalendar();
+  renderMiniDayPopover();
+}
+
+function closeMiniDay() {
+  ui.miniDay = '';
+  renderMiniCalendar();
+  const pop = document.getElementById('miniDayPop');
+  if (pop) {
+    pop.classList.add('hidden');
+    pop.innerHTML = '';
+  }
+}
+
+function renderMiniDayPopover() {
+  const pop = document.getElementById('miniDayPop');
+  if (!pop) return;
+  const iso = ui.miniDay;
+  if (!iso) {
+    pop.classList.add('hidden');
+    pop.innerHTML = '';
+    return;
+  }
+  pop.innerHTML = dayPanelHtml(iso, true);
+  pop.classList.remove('hidden');
+  positionMiniDayPopover(iso);
+}
+
+function positionMiniDayPopover(iso) {
+  const pop = document.getElementById('miniDayPop');
+  const sidebar = document.querySelector('.sidebar');
+  if (!pop || !sidebar) return;
+  const sidebarRect = sidebar.getBoundingClientRect();
+  const dayEl = document.querySelector('#miniCal .mini-day[data-date="' + iso + '"]');
+  const dayRect = dayEl ? dayEl.getBoundingClientRect() : sidebarRect;
+  const height = pop.offsetHeight || 240;
+  const top = Math.max(12, Math.min(dayRect.top - 30, window.innerHeight - height - 12));
+  pop.style.left = Math.round(sidebarRect.right + 10) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+
+/** Обновляет мини-календарь и его поповер после изменений событий. */
+function refreshMiniViews() {
+  renderMiniCalendar();
+  if (ui.miniDay) renderMiniDayPopover();
+}
+
+/* -------------------------- Настоящее «сегодня» -------------------------- */
+
+let lastTodayStamp = todayISO();
+
+/** Пересчитывает текущую дату: наступил новый день — перекрашиваем календари. */
+function refreshTodayHighlight() {
+  const now = todayISO();
+  if (now === lastTodayStamp) return false;
+  lastTodayStamp = now;
+  renderMiniCalendar();
+  const dialog = document.getElementById('calendarDialog');
+  if (dialog && dialog.open) renderCalendar();
+  if (ui.miniDay) renderMiniDayPopover();
+  return true;
+}
+
+/* ---- Окно события ---- */
+
+function renderRepeatDays(selected) {
+  const box = document.getElementById('eventRepeatDays');
+  if (!box) return;
+  const days = normalizeRepeatDays(selected);
+  box.innerHTML = WEEKDAY_SHORT.map((name, index) => {
+    const value = index + 1;
+    return '<label class="rd-chip"><input type="checkbox" value="' + value + '"'
+      + (days.indexOf(value) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>';
+  }).join('');
+}
+
+function readRepeatDays() {
+  return Array.prototype.map.call(
+    document.querySelectorAll('#eventRepeatDays input:checked'),
+    (input) => Number(input.value)
+  );
+}
+
+function syncRepeatDaysVisibility() {
+  const select = document.getElementById('eventRepeat');
+  const wrap = document.getElementById('eventRepeatDaysWrap');
+  if (!select || !wrap) return;
+  wrap.classList.toggle('hidden', select.value !== 'custom');
+}
+
+function renderEventColorPicker(selected) {
+  const box = document.getElementById('eventColorPick');
+  if (!box) return;
+  box.innerHTML = colorPickerHtml(selected);
+  updateEventColorPreview();
+}
+
+function currentEventColor() {
+  const select = document.getElementById('eventGroup');
+  const group = select ? findGroupById(select.value) : null;
+  if (group && group.color) return group.color;
+  return pickerColor('eventColorPick');
+}
+
+function updateEventColorPreview() {
+  const hint = document.getElementById('eventColorHint');
+  if (!hint) return;
+  const select = document.getElementById('eventGroup');
+  const group = select ? findGroupById(select.value) : null;
+  hint.textContent = group ? 'Цвет берётся из группы «' + group.name + '».' : 'Цвет — только для вида.';
+}
+
+function syncEventGroupColor() {
+  const select = document.getElementById('eventGroup');
+  const group = select ? findGroupById(select.value) : null;
+  if (group) {
+    const target = document.querySelector('#eventColorPick .swatch[data-color="' + group.color + '"]');
+    if (target) {
+      document.querySelectorAll('#eventColorPick .swatch').forEach((el) => el.classList.toggle('on', el === target));
+    }
+  }
+  updateEventColorPreview();
+}
+
+function openEventDialog(eventId, dateISO, occurrenceDate) {
+  const event = eventId ? findEventById(eventId) : null;
+  ui.editingEventId = event ? event.id : null;
+  ui.editingEventDate = event ? '' : (isValidISODate(dateISO) ? dateISO : todayISO());
+  const dialogDate = event ? event.date : ui.editingEventDate;
+  const repeats = !!(event && event.repeat && event.repeat !== 'none');
+  ui.editingEventOccurrence = repeats ? (isValidISODate(occurrenceDate) ? occurrenceDate : event.date) : '';
+
+  $('#eventDialogTitle').textContent = event ? 'Событие' : 'Новое событие';
+  $('#eventPath').textContent = repeats
+    ? 'Повторяющееся событие — изменения применятся ко всей серии'
+    : fmtDateHuman(dialogDate);
+  $('#eventTitle').value = event ? event.title : '';
+  $('#eventDate').value = dialogDate;
+  $('#eventTime').value = event ? (event.time || '') : '';
+  $('#eventNote').value = event ? event.note : '';
+  $('#eventRepeat').value = event ? event.repeat : 'none';
+  fillGroupSelect('eventGroup', event ? event.group : '');
+  renderRepeatDays(event ? event.repeatDays : []);
+  syncRepeatDaysVisibility();
+  renderEventColorPicker(event ? event.color : '');
+  syncEventGroupColor();
+  $('#eventDelete').classList.toggle('hidden', !event);
+  openDialog('eventDialog');
+  window.setTimeout(() => $('#eventTitle').focus(), 40);
+}
+
+function saveEventDialog() {
+  const title = $('#eventTitle').value.trim();
+  if (!title) {
+    toast('Введите название события', 'warn', 3600);
+    $('#eventTitle').focus();
+    return null;
+  }
+  const date = $('#eventDate').value;
+  if (!isValidISODate(date)) {
+    toast('Укажите дату события', 'warn', 3600);
+    return null;
+  }
+  const time = $('#eventTime').value || '';
+  if (time && !isValidTime(time)) {
+    toast('Не поняла время — нужен формат ЧЧ:ММ', 'warn', 4200);
+    return null;
+  }
+  const repeat = EVENT_REPEAT.indexOf($('#eventRepeat').value) >= 0 ? $('#eventRepeat').value : 'none';
+  const repeatDays = repeat === 'custom' ? readRepeatDays() : [];
+  if (repeat === 'custom' && !repeatDays.length) {
+    toast('Выберите хотя бы один день недели', 'warn', 4200);
+    return null;
+  }
+
+  let event = ui.editingEventId ? findEventById(ui.editingEventId) : null;
+  if (!event) {
+    event = createEvent(title, date);
+    state.events.push(event);
+  }
+  event.title = title.slice(0, 200);
+  event.date = date;
+  event.time = time;
+  event.note = $('#eventNote').value.trim().slice(0, 2000);
+  event.repeat = repeat;
+  event.repeatDays = repeatDays;
+  const groupSelect = document.getElementById('eventGroup');
+  event.group = groupSelect && findGroupById(groupSelect.value) ? groupSelect.value : '';
+  event.color = currentEventColor();
+
+  saveState();
+  ui.quickEventColor = event.color;
+  ui.quickEventGroup = event.group;
+  ui.editingEventId = null;
+  ui.editingEventDate = '';
+  ui.editingEventOccurrence = '';
+  closeDialog('eventDialog');
+  renderCalendar();
+  renderCalendarDay();
+  refreshMiniViews();
+  toast('Событие «' + event.title + '» сохранено', 'ok', 3000);
+  return event;
+}
+
+/** Удаление события: для повторов спрашиваем — вхождение или вся серия. */
+async function deleteEventFlow(event, occurrenceDate) {
+  if (!event) return false;
+  const repeats = !!(event.repeat && event.repeat !== 'none');
+  if (!repeats) {
+    const ok = await confirmDialog({
+      title: 'Удалить событие?',
+      message: 'Событие «' + event.title + '» будет удалено.',
+      confirmText: 'Удалить'
+    });
+    if (!ok) return false;
+    deleteEvent(event.id);
+    saveState();
+    renderCalendar();
+    renderCalendarDay();
+    refreshMiniViews();
+    toast('Событие «' + event.title + '» удалено', 'ok', 3600);
+    return true;
+  }
+
+  const iso = isValidISODate(occurrenceDate) ? occurrenceDate : event.date;
+  const answer = await confirmDialog({
+    title: 'Повторяющееся событие',
+    message: '«' + event.title + '» повторяется: ' + EVENT_REPEAT_LABEL[event.repeat].toLowerCase()
+      + '. Всю серию сразу удалять опасно — можно убрать только это вхождение.',
+    confirmText: 'Всю серию',
+    cancelText: 'Отмена',
+    altText: 'Только ' + fmtDateHuman(iso)
+  });
+  if (answer === 'alt') {
+    skipEventOccurrence(event.id, iso);
+    saveState();
+    renderCalendar();
+    renderCalendarDay();
+    refreshMiniViews();
+    toast('Вхождение ' + fmtDateHuman(iso) + ' удалено, остальные остались', 'ok', 4200);
+    return true;
+  }
+  if (answer === true) {
+    deleteEvent(event.id);
+    saveState();
+    renderCalendar();
+    renderCalendarDay();
+    refreshMiniViews();
+    toast('Серия «' + event.title + '» удалена', 'ok', 3600);
+    return true;
+  }
+  return false;
+}
+
+async function deleteEventFromDialog() {
+  const event = ui.editingEventId ? findEventById(ui.editingEventId) : null;
+  if (!event) return;
+  const occurrence = ui.editingEventOccurrence || event.date;
+  const done = await deleteEventFlow(event, occurrence);
+  if (done) {
+    ui.editingEventId = null;
+    closeDialog('eventDialog');
+  }
 }
 
 /* ---- Проект ---- */
@@ -807,6 +1467,9 @@ function openTaskDialog(taskId, projectId) {
   $('#taskTitle').value = task.title;
   $('#taskNote').value = task.note;
   $('#taskPriority').value = task.priority;
+  renderGroupOptions(task.group || '');
+  renderColorPicker(task.color || '');
+  syncGroupColor();
   $('#taskDone').checked = !!task.done;
   $('#taskDeadline').value = task.deadline || '';
   $('#taskReminder').value = task.reminderAt || '';
@@ -881,6 +1544,10 @@ function saveTaskDialog(keepOpen) {
   }
 
   task.title = $('#taskTitle').value.trim() || 'Без названия';
+  const groupSelect = document.getElementById('taskGroup');
+  if (groupSelect) task.group = findGroupById(groupSelect.value) ? groupSelect.value : '';
+  const pickedSwatch = document.querySelector('#taskColorPick .swatch.on');
+  if (pickedSwatch) task.color = normalizeColor(String(pickedSwatch.dataset.color || ''));
   task.note = $('#taskNote').value.trim();
   task.priority = $('#taskPriority').value;
   const done = $('#taskDone').checked;
@@ -908,6 +1575,230 @@ function saveTaskDialog(keepOpen) {
     closeDialog('taskDialog');
   }
   checkReminders();
+  return task;
+}
+
+/** Разметка палитры: десять базовых цветов + «без цвета». */
+function colorPickerHtml(selected) {
+  const current = normalizeColor(selected);
+  let html = '<button type="button" class="swatch neutral' + (current ? '' : ' on')
+    + '" data-color="" title="Без цвета" aria-label="Без цвета"></button>';
+  TASK_COLORS.forEach((color) => {
+    html += '<button type="button" class="swatch' + (current === color.id ? ' on' : '') + '" data-color="' + color.id
+      + '" style="--sw: ' + color.bg + '" title="' + color.label + '" aria-label="' + color.label + '"></button>';
+  });
+  return html;
+}
+
+/** Цвет, выбранный в палитре ('' — без цвета). */
+function pickerColor(boxId) {
+  const on = document.querySelector('#' + boxId + ' .swatch.on');
+  return on ? normalizeColor(String(on.dataset.color || '')) : '';
+}
+
+/** Клики по палитре: выбранным остаётся один образец. */
+function bindColorPicker(boxId, onChange) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  box.addEventListener('click', (event) => {
+    const swatch = event.target.closest('.swatch');
+    if (!swatch) return;
+    box.querySelectorAll('.swatch').forEach((el) => el.classList.toggle('on', el === swatch));
+    if (onChange) onChange();
+  });
+}
+
+function renderColorPicker(selected) {
+  const box = document.getElementById('taskColorPick');
+  if (!box) return;
+  box.innerHTML = colorPickerHtml(selected);
+  updatePlaquePreview();
+}
+
+/** Цвет, выбранный в карточке задачи ('' — без цвета). */
+function currentDialogColor() {
+  return pickerColor('taskColorPick');
+}
+
+/** Цвет плашки в карточке: у выбранной группы приоритет. */
+function dialogPlaqueColor() {
+  const select = document.getElementById('taskGroup');
+  const group = select ? findGroupById(select.value) : null;
+  return group && group.color ? group.color : currentDialogColor();
+}
+
+/** Живой предпросмотр плашки в карточке задачи. */
+function updatePlaquePreview() {
+  const preview = document.getElementById('taskPlaquePreview');
+  if (!preview) return;
+  const color = dialogPlaqueColor();
+  preview.className = 'plaque ' + (taskColorInfo(color) ? 'c-' + color : 'neutral');
+  const title = document.getElementById('taskTitle');
+  preview.textContent = (title && title.value.trim()) || 'Название задачи';
+}
+
+/** Список групп в выпадающем списке (общий для задач и событий). */
+function fillGroupSelect(selectId, selected) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  const current = findGroupById(selected) ? selected : '';
+  let html = '<option value="">— без группы —</option>';
+  state.groups.forEach((group) => {
+    html += '<option value="' + group.id + '">' + escapeHtml(group.name) + '</option>';
+  });
+  select.innerHTML = html;
+  select.value = current;
+}
+
+/** Варианты групп в карточке задачи. */
+function renderGroupOptions(selected) {
+  fillGroupSelect('taskGroup', selected);
+}
+
+/** Если выбрана группа — палитра и подсказка показывают её цвет. */
+function syncGroupColor() {
+  const select = document.getElementById('taskGroup');
+  const group = select ? findGroupById(select.value) : null;
+  const hint = document.getElementById('taskColorHint');
+  if (group) {
+    const target = document.querySelector('#taskColorPick .swatch[data-color="' + group.color + '"]');
+    if (target) {
+      document.querySelectorAll('#taskColorPick .swatch').forEach((el) => el.classList.toggle('on', el === target));
+    }
+    if (hint) hint.textContent = 'Цвет берётся из группы «' + group.name + '».';
+  } else if (hint) {
+    hint.textContent = 'Цвет — только для вида: на прогресс и статусы не влияет.';
+  }
+  updatePlaquePreview();
+}
+
+/* ------------------------------- Группы ---------------------------------- */
+
+function groupsListHtml() {
+  if (!state.groups.length) {
+    return '<div class="group-empty">Групп пока нет. Создайте первую — например, «Работа» с синим цветом.</div>';
+  }
+  let html = '';
+  state.groups.forEach((group) => {
+    const info = taskColorInfo(group.color) || TASK_COLORS[0];
+    let options = '';
+    TASK_COLORS.forEach((color) => {
+      options += '<option value="' + color.id + '"' + (color.id === group.color ? ' selected' : '') + '>' + color.label + '</option>';
+    });
+    html += '<div class="group-row" data-group="' + group.id + '">'
+      + '<span class="group-dot" style="--sw: ' + info.bg + '"></span>'
+      + '<input class="group-name" type="text" maxlength="200" value="' + escapeHtml(group.name) + '" aria-label="Название группы">'
+      + '<select class="group-color" aria-label="Цвет группы">' + options + '</select>'
+      + '<button type="button" class="icon-btn" data-act="group-delete" title="Удалить группу" aria-label="Удалить группу">' + ICONS.trash + '</button>'
+      + '</div>';
+  });
+  return html;
+}
+
+function renderGroupsList() {
+  const box = document.getElementById('groupsList');
+  if (box) box.innerHTML = groupsListHtml();
+}
+
+/** Список цветов в форме добавления группы (заполняется один раз). */
+function fillGroupColorSelect() {
+  const select = document.getElementById('groupColor');
+  if (!select || select.dataset.filled === '1') return;
+  select.innerHTML = TASK_COLORS.map((color) => '<option value="' + color.id + '">' + color.label + '</option>').join('');
+  select.dataset.filled = '1';
+}
+
+function addGroupFromSettings() {
+  const input = document.getElementById('groupName');
+  const colorSelect = document.getElementById('groupColor');
+  const name = input ? input.value.trim() : '';
+  if (!name) {
+    toast('Введите название группы', 'warn', 3600);
+    if (input) input.focus();
+    return null;
+  }
+  const group = createGroup(name, colorSelect ? colorSelect.value : 'blue');
+  state.groups.push(group);
+  saveState();
+  if (input) input.value = '';
+  renderGroupsList();
+  renderAll();
+  toast('Группа «' + group.name + '» создана', 'ok', 3200);
+  return group;
+}
+
+/** Удаление группы из настроек: задачи остаются и сохраняют цвет группы. */
+async function deleteGroupFromSettings(group) {
+  const affected = countTasksInGroup(group.id);
+  const ok = await confirmDialog({
+    title: 'Удалить группу?',
+    message: 'Группа «' + group.name + '» будет удалена.'
+      + (affected
+        ? ' У ' + affected + ' ' + word(affected, 'задачи', 'задач', 'задач') + ' привязка снимется, задачи останутся и сохранят цвет группы.'
+        : ''),
+    confirmText: 'Удалить'
+  });
+  if (!ok) return false;
+  deleteGroup(group.id);
+  saveState();
+  renderGroupsList();
+  renderAll();
+  toast('Группа «' + group.name + '» удалена, задачи сохранены', 'ok', 4200);
+  return true;
+}
+
+/** Строка быстрого добавления задачи в конце списка. */
+function quickTaskAddHtml() {
+  return '<div class="quick-add"><input type="text" id="quickTaskInput" maxlength="200"'
+    + ' placeholder="Быстро добавить задачу: название и Enter" aria-label="Быстрая задача"></div>';
+}
+
+/** Строка быстрого добавления события в панели дня. */
+function quickEventAddHtml(inputId) {
+  const info = taskColorInfo(ui.quickEventColor);
+  const group = ui.quickEventGroup ? findGroupById(ui.quickEventGroup) : null;
+  const hint = group ? 'группа «' + group.name + '»' : (info ? 'цвет: ' + info.label : 'нейтральная плашка');
+  const id = inputId || 'calQuickInput';
+  return '<div class="quick-add">'
+    + '<input type="text" id="' + id + '" maxlength="200" placeholder="Быстро добавить событие: название и Enter" aria-label="Быстрое событие">'
+    + '<span class="quick-dot" style="--sw: ' + (info ? info.bg : 'transparent') + '" title="Новое событие: ' + hint + '"></span>'
+    + '</div>';
+}
+
+/** Быстрое добавление события в выбранный день (Enter в панели дня). */
+function quickAddEventFromPanel(inputId, isoArg) {
+  const boxId = inputId || 'calQuickInput';
+  const input = document.getElementById(boxId);
+  if (!input) return null;
+  const title = input.value.trim();
+  if (!title) return null;
+  const iso = isValidISODate(isoArg) ? isoArg : (isValidISODate(ui.calendar.day) ? ui.calendar.day : todayISO());
+  const event = createEvent(title, iso, { color: ui.quickEventColor, group: ui.quickEventGroup });
+  state.events.push(event);
+  saveState();
+  renderCalendar();
+  renderCalendarDay();
+  refreshMiniViews();
+  const again = document.getElementById(boxId);
+  if (again) again.focus();
+  toast('Событие «' + event.title + '» добавлено на ' + fmtDateHuman(iso), 'ok', 3200);
+  return event;
+}
+
+/** Быстрое добавление задачи в активный проект (Enter в конце списка). */
+function quickAddTaskFromList() {
+  const input = document.getElementById('quickTaskInput');
+  if (!input) return null;
+  const title = input.value.trim();
+  if (!title) return null;
+  const project = getActiveProject();
+  if (!project) return null;
+  const task = addTaskTo(project, null, title);
+  saveState();
+  renderAll();
+  const again = document.getElementById('quickTaskInput');
+  if (again) again.focus();
+  toast('Задача «' + task.title + '» добавлена', 'ok', 3000);
   return task;
 }
 
@@ -1327,10 +2218,23 @@ function bindUi() {
 
   const projectList = $('#projectList');
   projectList.addEventListener('click', (event) => {
+    const miniClick = event.target.closest('#miniCal');
+    if (miniClick) {
+      const miniAction = event.target.closest('[data-act]');
+      if (!miniAction) return;
+      if (miniAction.dataset.act === 'mini-prev') moveMiniCalendar(-1);
+      else if (miniAction.dataset.act === 'mini-next') moveMiniCalendar(1);
+      else if (miniAction.dataset.act === 'mini-day') openMiniDay(miniAction.dataset.date);
+      return;
+    }
     const item = event.target.closest('.project-item');
     if (!item) return;
     if (item.dataset.act === 'open-today') {
       openTodayView();
+      return;
+    }
+    if (item.dataset.act === 'open-calendar') {
+      openCalendar();
       return;
     }
     const project = findProjectById(item.dataset.project);
@@ -1524,6 +2428,182 @@ function bindUi() {
   });
   $('#plannerApply').addEventListener('click', applyPlannedDeadlines);
 
+  document.getElementById('calSide').addEventListener('keydown', (event) => {
+    if (event.target && event.target.id === 'calQuickInput' && event.key === 'Enter') {
+      event.preventDefault();
+      quickAddEventFromPanel('calQuickInput', ui.calendar.day);
+    }
+  });
+  const miniPop = document.getElementById('miniDayPop');
+  miniPop.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-act]');
+    if (!action) return;
+    const act = action.dataset.act;
+    if (act === 'mini-pop-close') closeMiniDay();
+    else if (act === 'event-add') openEventDialog(null, action.dataset.date || ui.miniDay || todayISO());
+    else if (act === 'event-edit') {
+      const row = action.closest('.cal-side-row');
+      if (row) openEventDialog(row.dataset.event, row.dataset.date, row.dataset.date);
+    } else if (act === 'event-delete') {
+      const row = action.closest('.cal-side-row');
+      const event = row ? findEventById(row.dataset.event) : null;
+      if (event) deleteEventFlow(event, row.dataset.date);
+    }
+  });
+  miniPop.addEventListener('keydown', (event) => {
+    if (event.target && event.target.id === 'miniQuickInput' && event.key === 'Enter') {
+      event.preventDefault();
+      quickAddEventFromPanel('miniQuickInput', ui.miniDay);
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!ui.miniDay) return;
+    /* мини-календарь перерисовывается на клике, поэтому смотрим путь события, а не DOM */
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    const inside = path.some((el) => el && (el.id === 'miniCal' || el.id === 'miniDayPop'))
+      || (event.target.closest && (event.target.closest('#miniDayPop') || event.target.closest('#miniCal')));
+    if (inside) return;
+    if (event.target.closest && event.target.closest('dialog')) return;
+    closeMiniDay();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && ui.miniDay) closeMiniDay();
+  });
+  window.addEventListener('focus', () => refreshTodayHighlight());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshTodayHighlight();
+  });
+  document.getElementById('taskTree').addEventListener('keydown', (event) => {
+    if (event.target && event.target.id === 'quickTaskInput' && event.key === 'Enter') {
+      event.preventDefault();
+      quickAddTaskFromList();
+    }
+  });
+  $('#groupFilterSelect').addEventListener('change', () => {
+    ui.groupFilter = $('#groupFilterSelect').value;
+    renderProjectView();
+    renderPlannerFilters();
+  });
+  $('#colorFilterSelect').addEventListener('change', () => {
+    ui.colorFilter = $('#colorFilterSelect').value;
+    renderProjectView();
+    renderPlannerFilters();
+  });
+  $('#btnFilterReset').addEventListener('click', () => {
+    ui.groupFilter = '';
+    ui.colorFilter = '';
+    ui.filter = 'all';
+    const statusSelect = $('#filterSelect');
+    if (statusSelect) statusSelect.value = 'all';
+    renderProjectView();
+    renderPlannerFilters();
+  });
+  const calDialog = $('#calendarDialog');
+  calDialog.addEventListener('click', (event) => {
+    if (event.target === calDialog) {
+      closeDialog('calendarDialog');
+      return;
+    }
+    const action = event.target.closest('[data-act]');
+    if (!action) return;
+    const act = action.dataset.act;
+    if (act === 'cal-prev') moveCalendar(-1);
+    else if (act === 'cal-next') moveCalendar(1);
+    else if (act === 'cal-today') goCalendarToday();
+    else if (act === 'cal-view') setCalendarView(action.dataset.view);
+    else if (act === 'cal-close') closeDialog('calendarDialog');
+    else if (act === 'cal-filter-group') {
+      const key = action.dataset.id;
+      const at = ui.calendar.hiddenGroups.indexOf(key);
+      if (at >= 0) ui.calendar.hiddenGroups.splice(at, 1);
+      else ui.calendar.hiddenGroups.push(key);
+      renderCalendar();
+      renderCalendarDay();
+      refreshMiniViews();
+    } else if (act === 'cal-filter-color') {
+      const key = action.dataset.id;
+      const at = ui.calendar.hiddenColors.indexOf(key);
+      if (at >= 0) ui.calendar.hiddenColors.splice(at, 1);
+      else ui.calendar.hiddenColors.push(key);
+      renderCalendar();
+      renderCalendarDay();
+      refreshMiniViews();
+    } else if (act === 'cal-filter-reset') {
+      ui.calendar.hiddenGroups = [];
+      ui.calendar.hiddenColors = [];
+      renderCalendar();
+      renderCalendarDay();
+      refreshMiniViews();
+    } else if (act === 'cal-cell') openCalendarDay(action.dataset.date);
+    else if (act === 'cal-day-close') closeCalendarDay();
+    else if (act === 'event-add') openEventDialog(null, action.dataset.date || ui.calendar.day || todayISO());
+    else if (act === 'event-edit') {
+      const row = action.closest('.cal-side-row');
+      if (row) openEventDialog(row.dataset.event, row.dataset.date, row.dataset.date);
+    } else if (act === 'event-delete') {
+      const row = action.closest('.cal-side-row');
+      const event = row ? findEventById(row.dataset.event) : null;
+      if (event) deleteEventFlow(event, row.dataset.date);
+    }
+  });
+  $('#taskGroup').addEventListener('change', syncGroupColor);
+  fillGroupColorSelect();
+  $('#groupAdd').addEventListener('click', () => addGroupFromSettings());
+  $('#groupName').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addGroupFromSettings();
+    }
+  });
+  document.getElementById('groupsList').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-act="group-delete"]');
+    if (!button) return;
+    const row = button.closest('.group-row');
+    const group = findGroupById(row ? row.dataset.group : '');
+    if (group) deleteGroupFromSettings(group);
+  });
+  document.getElementById('groupsList').addEventListener('input', (event) => {
+    const input = event.target.closest('.group-name');
+    if (!input) return;
+    const row = input.closest('.group-row');
+    const group = findGroupById(row ? row.dataset.group : '');
+    if (!group) return;
+    const name = input.value.trim();
+    if (!name) {
+      input.value = group.name;
+      return;
+    }
+    group.name = name.slice(0, 200);
+    saveState();
+    renderAll();
+  });
+  document.getElementById('groupsList').addEventListener('change', (event) => {
+    const select = event.target.closest('.group-color');
+    if (!select) return;
+    const row = select.closest('.group-row');
+    const group = findGroupById(row ? row.dataset.group : '');
+    if (!group) return;
+    group.color = normalizeColor(select.value) || group.color;
+    saveState();
+    renderGroupsList();
+    renderAll();
+  });
+  $('#taskTitle').addEventListener('input', updatePlaquePreview);
+  bindColorPicker('taskColorPick', updatePlaquePreview);
+  bindColorPicker('eventColorPick', updateEventColorPreview);
+  $('#eventGroup').addEventListener('change', syncEventGroupColor);
+  $('#eventRepeat').addEventListener('change', syncRepeatDaysVisibility);
+  $('#eventTimeClear').addEventListener('click', () => { $('#eventTime').value = ''; });
+  $('#eventDelete').addEventListener('click', () => deleteEventFromDialog());
+  $('#eventForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveEventDialog();
+  });
+  $('#eventDialog').addEventListener('close', () => {
+    ui.editingEventId = null;
+    ui.editingEventDate = '';
+    ui.editingEventOccurrence = '';
+  });
   $('#taskDialog').addEventListener('close', () => {
     ui.editingTaskId = null;
     ui.editingTaskProjectId = null;
