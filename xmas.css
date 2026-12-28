@@ -82,15 +82,15 @@ html[data-theme="light"] .xmas-side.variant-4 { --xm-a: #2b8a3d; --xm-b: #0b331c
 .xmas-star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ------------------ Украшения пунктов «Сегодня» и «Календарь» ------------ */
-/* Маленькая снежинка в углу иконки, в цвет гирлянды; надписи не задевает. */
-html.xmas-on [data-act="open-today"],
-html.xmas-on [data-act="open-calendar"] { position: relative; }
-html.xmas-on [data-act="open-today"]::after,
-html.xmas-on [data-act="open-calendar"]::after {
+/* Снежинка в углу иконки: привязана к самой иконке (::after), поэтому не зависит
+   от отступов пункта; размер 16 px, в цвет гирлянды, с тенью для контраста.
+   Гирлянда под надписью висит на самой надписи и её не сдвигает. */
+html.xmas-on .today-item .today-icon { position: relative; }
+html.xmas-on .today-item .today-icon::after {
   content: '';
   position: absolute;
-  left: 21px; top: 4px;
-  width: 11px; height: 11px;
+  top: -7px; right: -7px;
+  width: 16px; height: 16px;
   background: var(--xmas-bulb, #ffc964);
   -webkit-mask-image: var(--xmas-flake-mask);
   mask-image: var(--xmas-flake-mask);
@@ -98,24 +98,57 @@ html.xmas-on [data-act="open-calendar"]::after {
   mask-repeat: no-repeat;
   -webkit-mask-size: contain;
   mask-size: contain;
-  opacity: 0.95;
   pointer-events: none;
   animation: xmGlow 3.4s ease-in-out infinite;
 }
+html.xmas-on[data-theme="dark"] .today-item .today-icon::after { filter: drop-shadow(0 0 2px rgba(6, 12, 22, 0.8)); }
+html.xmas-on[data-theme="light"] .today-item .today-icon::after { background: #2f7fd0; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
+
+html.xmas-on .today-item .today-name { position: relative; }
+html.xmas-on .today-item .today-name::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -7px;
+  height: 6px;
+  background: var(--xmas-bulb, #ffc964);
+  -webkit-mask-image: var(--xmas-garland-mask);
+  mask-image: var(--xmas-garland-mask);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 22px 6px;
+  mask-size: 22px 6px;
+  opacity: 0.8;
+  pointer-events: none;
+  animation: xmGlow 3.2s ease-in-out infinite;
+}
+html.xmas-on[data-theme="dark"] .today-item .today-name::after { filter: drop-shadow(0 0 2px rgba(6, 12, 22, 0.7)); }
+html.xmas-on[data-theme="light"] .today-item .today-name::after { background: #3f8fd8; }
 
 /* ------------------------------ Сугробы --------------------------------- */
+/* Два слоя холмиков у нижнего края окна: дальний выше и светлее, ближний ниже
+   и насыщеннее, оба с мягкой тенью и градиентом. Лежат под панелями и кнопками
+   (z-index 0 против z-index 1 у футера), клики не перехватывают. */
 .xmas-snowbank {
   position: fixed;
   left: 0; right: 0; bottom: 0;
-  height: 24px;
-  z-index: 0;              /* под панелями и кнопками: они выше и остаются читаемыми */
+  height: 124px;           /* по самому высокому слою: холмики до 58 px + запас */
+  z-index: 0;
   pointer-events: none;
-  opacity: 0.85;
-  --bank: #e8f4ff;
 }
-.xmas-bank { display: block; width: 100%; height: 100%; filter: drop-shadow(0 -2px 3px rgba(6, 12, 22, 0.45)); }
-html[data-theme="light"] .xmas-snowbank { --bank: #d9ecfb; }
-html[data-theme="light"] .xmas-bank { filter: drop-shadow(0 -2px 3px rgba(42, 96, 160, 0.35)); }
+.xmas-bank-far, .xmas-bank-near { position: absolute; left: 0; right: 0; bottom: 0; }
+.xmas-bank-far { height: 124px; --bank-top: #f4faff; --bank-bottom: #d8eaff; }
+.xmas-bank-near { height: 90px; --bank-top: #e3f1ff; --bank-bottom: #a9d2f7; }
+.xmas-bank-svg { display: block; width: 100%; height: 100%; }
+.xmas-bank-far .xmas-bank-svg { filter: drop-shadow(0 -3px 5px rgba(6, 12, 22, 0.5)); }
+.xmas-bank-near .xmas-bank-svg { filter: drop-shadow(0 -3px 4px rgba(6, 12, 22, 0.55)); }
+html[data-theme="light"] .xmas-bank-far { --bank-top: #ffffff; --bank-bottom: #e8f4ff; }
+html[data-theme="light"] .xmas-bank-near { --bank-top: #f2f9ff; --bank-bottom: #bcdcfb; }
+html[data-theme="light"] .xmas-bank-far .xmas-bank-svg { filter: drop-shadow(0 -2px 4px rgba(42, 96, 160, 0.35)); }
+html[data-theme="light"] .xmas-bank-near .xmas-bank-svg { filter: drop-shadow(0 -2px 4px rgba(42, 96, 160, 0.5)); }
+/* Высокие сугробы проходят под нижними кнопками сайдбара: мягкая тень помогает их
+   надписям читаться на светлой полосе снега. Правило живёт только с оформлением. */
+html.xmas-on .side-foot .btn { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+html.xmas-on[data-theme="light"] .side-foot .btn { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95); }
 
 /* -------------------------------- Гирлянда ------------------------------- */
 .garland-steady .xmas-tdot { opacity: 1; }
@@ -192,8 +225,8 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
 /* --------------------- Колпак на логотипе и снежинки -------------------- */
 .xmas-hat {
   position: absolute;
-  left: 3px; top: -3px;
-  width: 36px; height: 32px;
+  left: 2px; top: -4px;
+  width: 40px; height: 36px;
   z-index: 3;
   pointer-events: none;
 }
@@ -203,10 +236,15 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   transform: rotate(-6deg);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
-.xmas-brand-flake { top: 6px; }
-.xmas-brand-flake.flake-a { --x: 108px; --s: 9px; --o: 0.5; --d: 17s; --t: -4s; --drift: 6px; }
-.xmas-brand-flake.flake-b { --x: 150px; --s: 7px; --o: 0.42; --d: 21s; --t: -11s; --drift: -6px; top: 24px; }
-.xmas-brand-flake.flake-c { --x: 198px; --s: 8px; --o: 0.36; --d: 19s; --t: -8s; --drift: 5px; top: 14px; }
+/* Снежинки у надписи «Планер»: заметная и две маленькие, висят на месте и мягко
+   перемигивают. Правила с родителем (.xmas-hat) перебивают общее правило снежинки
+   ниже по файлу: без этого они падали бы вниз и улетали из шапки. */
+.xmas-hat .xmas-brand-flake { animation: xmGlow 3.8s ease-in-out infinite; }
+.xmas-hat .xmas-brand-flake.flake-a { --x: 114px; --s: 16px; --o: 0.95; top: 8px; }
+.xmas-hat .xmas-brand-flake.flake-b { --x: 140px; --s: 11px; --o: 0.8; top: 24px; }
+.xmas-hat .xmas-brand-flake.flake-c { --x: 162px; --s: 9px; --o: 0.7; top: 12px; }
+html[data-theme="dark"] .xmas-hat .xmas-brand-flake { filter: drop-shadow(0 0 2px rgba(6, 12, 22, 0.8)); }
+html[data-theme="light"] .xmas-hat .xmas-brand-flake { background: #2f7fd0; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 
 /* --------------------------------- Снег --------------------------------- */
 .xmas-flake {
@@ -303,9 +341,9 @@ html.xmas-on #miniCal .mini-head { margin-top: 26px; }
 @media (prefers-reduced-motion: reduce) {
   .xmas-snow-site, .xmas-snow-tree { display: none; }
   .xmas-tdot, .xmas-bauble, .xmas-sparkle, .xmas-star svg,
-  .xmas-brand-flake,
-  html.xmas-on [data-act="open-today"]::after,
-  html.xmas-on [data-act="open-calendar"]::after,
+  .xmas-hat .xmas-brand-flake,
+  html.xmas-on .today-item .today-icon::after,
+  html.xmas-on .today-item .today-name::after,
   html.xmas-on .cal-head h2::after,
   html.xmas-on .mini-head .mini-title::after { animation: none !important; }
 }

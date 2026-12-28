@@ -48,14 +48,27 @@ const XMAS_STAR_COLORS = {
   multi: { body: '#ff5257', glow: '#ffd23f' }
 };
 
-/** Сугробы у нижнего края окна: холмики в системе координат 1000×24. */
-const XMAS_SNOWBANK = [
-  { x: -30, w: 280, h: 20 },
-  { x: 200, w: 240, h: 14 },
-  { x: 400, w: 320, h: 18 },
-  { x: 680, w: 200, h: 12 },
-  { x: 830, w: 300, h: 16 }
-];
+/** Сугробы у нижнего края окна: два слоя холмиков в системе координат 1000×100.
+    Высота холмика задана в пикселях, а слой задаёт масштаб. У квадратичной кривой
+    вершина поднимается только наполовину высоты контрольной точки, поэтому
+    контрольная точка считается как 100 − 2·h·100/L, где L — высота слоя в стилях.
+    Дальний слой выше и светлее, ближний ниже и насыщеннее. */
+const XMAS_BANK_LAYER = { far: 124, near: 90 };
+const XMAS_SNOWBANK = {
+  far: [
+    { x: -40, w: 320, h: 40 },
+    { x: 240, w: 260, h: 58 },
+    { x: 470, w: 340, h: 46 },
+    { x: 760, w: 300, h: 56 }
+  ],
+  near: [
+    { x: -20, w: 300, h: 38 },
+    { x: 250, w: 240, h: 43 },
+    { x: 450, w: 300, h: 34 },
+    { x: 700, w: 280, h: 41 },
+    { x: 900, w: 220, h: 36 }
+  ]
+};
 
 /* --------------------------- Четыре ёлки -------------------------------- */
 /* tiers: ярусы сверху вниз — y (верх), w (ширина низа), h (высота).
@@ -556,15 +569,23 @@ function xmasSiteSnow() {
   return layer;
 }
 
-/** Сугробы по нижнему краю окна: часть того же новогоднего слоя. */
+/** Сугробы по нижнему краю окна: часть того же новогоднего слоя.
+    Два слоя — дальний (выше, светлее) и ближний (ниже, насыщеннее), с градиентом. */
 function xmasSnowbankHtml() {
-  let hills = '';
-  XMAS_SNOWBANK.forEach((h, i) => {
-    const top = 24 - h.h;
-    hills += '<path class="xmas-drift" style="--i:' + i + '" d="M' + h.x + ' 24 Q' + ((h.x + h.w / 2).toFixed(0)) + ' '
-      + (top - h.h * 0.12).toFixed(1) + ' ' + (h.x + h.w) + ' 24 Z" fill="var(--bank)"/>';
-  });
-  return '<svg class="xmas-bank" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + hills + '</svg>';
+  const layer = (which, id) => {
+    let paths = '';
+    XMAS_SNOWBANK[which].forEach((hill, i) => {
+      const ctrl = (100 - (2 * hill.h * 100) / XMAS_BANK_LAYER[which]).toFixed(1);
+      paths += '<path class="xmas-drift" style="--i:' + i + '" d="M' + hill.x + ' 100 Q'
+        + (hill.x + hill.w / 2).toFixed(0) + ' ' + ctrl + ' ' + (hill.x + hill.w) + ' 100 Z" fill="url(#' + id + ')"/>';
+    });
+    return '<svg class="xmas-bank-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+      + '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="var(--bank-top)"/><stop offset="1" stop-color="var(--bank-bottom)"/></linearGradient></defs>'
+      + paths + '</svg>';
+  };
+  return '<div class="xmas-bank-far">' + layer('far', 'xmBankFar') + '</div>'
+    + '<div class="xmas-bank-near">' + layer('near', 'xmBankNear') + '</div>';
 }
 
 function xmasEnsureSnowbank() {
