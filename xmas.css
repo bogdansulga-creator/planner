@@ -86,6 +86,24 @@ html[data-theme="light"] .xmas-side.variant-4 { --xm-a: #2b8a3d; --xm-b: #0b331c
    от отступов пункта; размер 16 px, в цвет гирлянды, с тенью для контраста.
    Гирлянда под надписью висит на самой надписи и её не сдвигает. */
 html.xmas-on .today-item .today-icon { position: relative; }
+/* Шапочки на значках: у «Сегодня» синяя, у «Календаря» зелёная. Виснут на самой
+   иконке (::before), поэтому не зависят от отступов пункта и его не сдвигают. */
+html.xmas-on .today-item .today-icon::before {
+  content: '';
+  position: absolute;
+  left: -5px; top: -9px;
+  width: 16px; height: 12px;
+  background: #3f8fd8;
+  -webkit-mask-image: var(--xmas-cap-mask);
+  mask-image: var(--xmas-cap-mask);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(6, 12, 22, 0.45));
+}
+html.xmas-on .today-item[data-act="open-calendar"] .today-icon::before { background: #3aa864; }
 html.xmas-on .today-item .today-icon::after {
   content: '';
   position: absolute;
@@ -102,8 +120,10 @@ html.xmas-on .today-item .today-icon::after {
   animation: xmGlow 3.4s ease-in-out infinite;
 }
 html.xmas-on[data-theme="dark"] .today-item .today-icon::after { filter: drop-shadow(0 0 2px rgba(6, 12, 22, 0.8)); }
-html.xmas-on[data-theme="light"] .today-item .today-icon::after { background: #2f7fd0; filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
+html.xmas-on[data-theme="light"] .today-item .today-icon::after { filter: drop-shadow(0 0 1px rgba(18, 58, 105, 0.85)); }
 
+/* Гирлянда под надписью: цвет тоже из настройки «Цвет огней», как у гирлянд на
+   ёлке и в заголовках календарей; при режиме «разноцветный» — цветная, как на ёлке. */
 html.xmas-on .today-item .today-name { position: relative; }
 html.xmas-on .today-item .today-name::after {
   content: '';
@@ -122,7 +142,11 @@ html.xmas-on .today-item .today-name::after {
   animation: xmGlow 3.2s ease-in-out infinite;
 }
 html.xmas-on[data-theme="dark"] .today-item .today-name::after { filter: drop-shadow(0 0 2px rgba(6, 12, 22, 0.7)); }
-html.xmas-on[data-theme="light"] .today-item .today-name::after { background: #3f8fd8; }
+html.xmas-on[data-theme="light"] .today-item .today-name::after { filter: drop-shadow(0 0 1px rgba(18, 58, 105, 0.8)); }
+html.xmas-on.xmas-multi .today-item .today-name::after {
+  background: repeating-linear-gradient(90deg,
+    #ffc964 0 11px, #7fd0ff 11px 22px, #ff8fa6 22px 33px, #9ff0b8 33px 44px);
+}
 
 /* ------------------------------ Сугробы --------------------------------- */
 /* Два слоя холмиков у нижнего края окна: дальний выше и светлее, ближний ниже
@@ -149,6 +173,9 @@ html[data-theme="light"] .xmas-bank-near .xmas-bank-svg { filter: drop-shadow(0 
    надписям читаться на светлой полосе снега. Правило живёт только с оформлением. */
 html.xmas-on .side-foot .btn { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
 html.xmas-on[data-theme="light"] .side-foot .btn { text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95); }
+/* Запас снизу: пики сугробов поднимаются на 58 px, поэтому контенту нужно больше
+   места, чтобы снег не подходил к последней строке вплотную. */
+html.xmas-on .main-inner { padding-bottom: 132px; }
 
 /* -------------------------------- Гирлянда ------------------------------- */
 .garland-steady .xmas-tdot { opacity: 1; }
@@ -170,6 +197,8 @@ html.xmas-on[data-theme="light"] .side-foot .btn { text-shadow: 0 1px 2px rgba(2
      у пунктов «Сегодня»/«Календарь». Цвет берётся из переменной слоя. */
   --xmas-flake-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><path d='M12 2v20M3.8 6.8l16.4 10.4M20.2 6.8L3.8 17.2'/><path d='M12 5.6l2.4-2.4M12 5.6L9.6 3.2M12 18.4l2.4 2.4M12 18.4l-2.4 2.4'/></g></svg>");
   --xmas-garland-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='10'><path d='M0 1.4 Q6.5 4.8 13 1.4 T26 1.4' stroke='white' stroke-width='1.3' fill='none' stroke-linecap='round'/><circle cx='4.6' cy='6.6' r='2.6' fill='white'/><circle cx='21.4' cy='6.6' r='2.6' fill='white'/></svg>");
+  /* Форма шапочки на значках пунктов: помпон, купол и околыш. */
+  --xmas-cap-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'><circle cx='20' cy='6' r='4.6' fill='white'/><path d='M4 24v-6a16 16 0 0 1 32 0v6z' fill='white'/><rect x='2' y='21' width='36' height='7' rx='3.5' fill='white'/></svg>");
 }
 html.xmas-on .cal-head h2::after,
 html.xmas-on .mini-head .mini-title::after {
