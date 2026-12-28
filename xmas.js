@@ -35,6 +35,27 @@ const XMAS_LIGHT_FILL = { warm: '#ffc964', cold: '#d9ecff' };
 
 const XMAS_VIEW_W = 160;
 const XMAS_VIEW_H = 158;
+/* Запас сверху: звезда с лучами и свечением должна рисоваться целиком, поэтому
+   поле картинки начинается на 20 px выше кроны (viewBox "0 -20 160 178"). */
+const XMAS_TOP = 20;
+const XMAS_BOX_H = XMAS_VIEW_H + XMAS_TOP;
+
+/** Цвет звезды по настройке «Цвет огней». Без записи (auto) звезда берёт цвет
+    гирлянды своего варианта ёлки из стилей. */
+const XMAS_STAR_COLORS = {
+  cold: { body: '#cfe9ff', glow: '#7fb6ff' },
+  warm: { body: '#ffd23f', glow: '#ffb703' },
+  multi: { body: '#ff5257', glow: '#ffd23f' }
+};
+
+/** Сугробы у нижнего края окна: холмики в системе координат 1000×24. */
+const XMAS_SNOWBANK = [
+  { x: -30, w: 280, h: 20 },
+  { x: 200, w: 240, h: 14 },
+  { x: 400, w: 320, h: 18 },
+  { x: 680, w: 200, h: 12 },
+  { x: 830, w: 300, h: 16 }
+];
 
 /* --------------------------- Четыре ёлки -------------------------------- */
 /* tiers: ярусы сверху вниз — y (верх), w (ширина низа), h (высота).
@@ -310,25 +331,43 @@ function xmasLightColor(lights, index, variant) {
   return tree.strands[index % tree.strands.length].color;
 }
 
-/** Звезда: сияние, лучи и золотая середина. */
-function xmasStarSvg(cx, cy, r) {
+/** Звезда: сияние, лучи и тело. Единственный кликабельный элемент ёлки.
+    Цвет берётся из настройки «Цвет огней», без записи — из палитры варианта. */
+function xmasStarSpot(variant) {
+  const cfg = XMAS_TREES[variant] || XMAS_TREES[1];
+  return { x: XMAS_VIEW_W / 2, y: cfg.tiers[0].y - cfg.star * 1.7, r: cfg.star };
+}
+
+function xmasStarColors(lights) {
+  return XMAS_STAR_COLORS[lights] || null;
+}
+
+/** Кнопка-звезда: то же место, где звезда стояла бы на картинке, поэтому
+    видимая звезда и кликабельная — один и тот же элемент. */
+function xmasStarButton(variant, lights) {
+  const label = XMAS_GARLAND_LABELS[xmasLoad().garland] || 'Спокойно';
+  const spot = xmasStarSpot(variant);
+  const colors = xmasStarColors(lights);
+  const size = Math.round(spot.r * 3.6);
+  const top = Math.round(spot.y + XMAS_TOP - size / 2);
   let rays = '';
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
-    const x1 = cx + Math.cos(a) * r * 1.15;
-    const y1 = cy + Math.sin(a) * r * 1.15;
-    const x2 = cx + Math.cos(a) * r * 1.62;
-    const y2 = cy + Math.sin(a) * r * 1.62;
-    rays += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1)
-      + '" stroke="var(--xm-star-glow)" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>';
+    rays += '<line x1="' + (50 + Math.cos(a) * 30).toFixed(1) + '" y1="' + (50 + Math.sin(a) * 30).toFixed(1)
+      + '" x2="' + (50 + Math.cos(a) * 46).toFixed(1) + '" y2="' + (50 + Math.sin(a) * 46).toFixed(1)
+      + '" stroke="var(--xm-star-glow)" stroke-width="3" stroke-linecap="round" opacity="0.6"/>';
   }
-  return '<g class="xmas-star-shape">'
-    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.75).toFixed(1) + '" fill="var(--xm-star-glow)" opacity="0.28" filter="url(#xmBlur)"/>'
+  const style = 'left:' + spot.x + 'px;top:' + top + 'px;width:' + size + 'px;height:' + size + 'px'
+    + (colors ? ';--xm-star:' + colors.body + ';--xm-star-glow:' + colors.glow : '');
+  return '<button type="button" class="xmas-star" data-act="xmas-garland" style="' + style + '"'
+    + ' title="Гирлянда: ' + label + '. Нажмите, чтобы сменить режим"'
+    + ' aria-label="Сменить режим гирлянды. Сейчас: ' + label + '">'
+    + '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">'
+    + '<circle cx="50" cy="50" r="34" fill="var(--xm-star-glow)" opacity="0.3"/>'
     + rays
-    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.05).toFixed(1) + '" fill="var(--xm-star-glow)" opacity="0.22"/>'
-    + '<path d="' + xmasStarPath(cx, cy, r) + '" fill="var(--xm-star)"/>'
-    + '<path d="' + xmasStarPath(cx, cy, r * 0.55) + '" fill="#ffffff" opacity="0.55"/>'
-    + '</g>';
+    + '<path d="' + xmasStarPath(50, 50, 30) + '" fill="var(--xm-star)"/>'
+    + '<path d="' + xmasStarPath(50, 50, 16) + '" fill="#ffffff" opacity="0.5"/>'
+    + '</svg></button>';
 }
 
 /** Простой узор на крышке подарка: снежинка, ёлочка, точки или полоски. */
@@ -451,11 +490,9 @@ function xmasTreeSvg(variant, iso, lights) {
       + '<circle class="xmas-bauble-shine" cx="' + (x - b.r * 0.32).toFixed(1) + '" cy="' + (b.y - b.r * 0.34).toFixed(1) + '" r="' + (b.r * 0.3).toFixed(1) + '" fill="#ffffff"/>';
   });
 
-  const starY = cfg.tiers[0].y - cfg.star * 0.85;
-  const star = xmasStarSvg(cx, starY, cfg.star);
   const shadow = '<ellipse class="xmas-shadow" cx="' + cx + '" cy="' + (groundY + 2) + '" rx="76" ry="8"/>';
 
-  return '<svg class="xmas-tree" viewBox="0 0 ' + XMAS_VIEW_W + ' ' + XMAS_VIEW_H + '" aria-hidden="true" focusable="false">'
+  return '<svg class="xmas-tree" viewBox="0 -' + XMAS_TOP + ' ' + XMAS_VIEW_W + ' ' + XMAS_BOX_H + '" aria-hidden="true" focusable="false">'
     + '<defs>'
     + '<linearGradient id="xmBody0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
     + '<linearGradient id="xmBody2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
@@ -463,20 +500,11 @@ function xmasTreeSvg(variant, iso, lights) {
     + '</defs>'
     + shadow + behind + trunk + tiers + caps + dots + baubles
     + (cfg.sparkles ? xmasSparklesSvg() : '')
-    + star + front
+    + front
     + '</svg>';
 }
 
-/** Кнопка-звезда: единственный кликабельный элемент ёлки. */
-function xmasStarButton() {
-  const label = XMAS_GARLAND_LABELS[xmasLoad().garland] || 'Спокойно';
-  return '<button type="button" class="xmas-star" data-act="xmas-garland"'
-    + ' title="Гирлянда: ' + label + '. Нажмите, чтобы сменить режим"'
-    + ' aria-label="Сменить режим гирлянды. Сейчас: ' + label + '">'
-    + '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
-    + '<path d="' + xmasStarPath(12, 12, 10.5) + '" fill="var(--xm-star)"/></svg>'
-    + '</button>';
-}
+/* Кнопка-звезда объявлена выше, рядом с расчётом её места: одна реализация. */
 
 /* --------------------------------- Снег --------------------------------- */
 
@@ -485,16 +513,17 @@ function xmasStarButton() {
     (--driftA/--driftB) со своим знаком у каждой снежинки, поэтому они идут
     в разные стороны. Единицы сноса зависят от слоя: у общего снега — vh
     (доля окна), у снега вокруг ёлки — px (область ёлки маленькая). */
-function xmasSnowHtml(count, sizeMin, sizeMax, prefix, durMin, durMax, driftUnit, driftScale) {
+function xmasSnowHtml(count, sizeMin, sizeMax, prefix, durMin, durMax, driftUnit, driftScale, opacityScale) {
   const dMin = durMin || 12;
   const dMax = durMax || 26;
   const unit = driftUnit || 'px';
   const scale = driftScale || 1;
+  const oScale = opacityScale || 1;
   let html = '';
   for (let i = 0; i < count; i++) {
     const size = (sizeMin + ((i * 37) % Math.max(1, sizeMax - sizeMin + 1))).toFixed(1);
     const left = ((i * 61 + 13) % 100).toFixed(1);
-    const opacity = (0.5 + ((i * 23) % 4) * 0.1).toFixed(2);
+    const opacity = ((0.5 + ((i * 23) % 4) * 0.1) * oScale).toFixed(2);
     const dur = (dMin + ((i * 29) % Math.max(1, dMax - dMin + 1))).toFixed(1);
     const delay = (-((i * 17) % 16)).toFixed(1);
     const spin = (7 + ((i * 13) % 9)).toFixed(1);
@@ -523,8 +552,32 @@ function xmasSiteSnow() {
     layer.setAttribute('aria-hidden', 'true');
     document.body.appendChild(layer);
   }
-  if (!layer.childElementCount) layer.innerHTML = xmasSnowHtml(13, 16, 22, 'xmas-flake', 12, 26, 'vh', 1);
+  if (!layer.childElementCount) layer.innerHTML = xmasSnowHtml(32, 14, 24, 'xmas-flake', 12, 26, 'vh', 1, 1);
   return layer;
+}
+
+/** Сугробы по нижнему краю окна: часть того же новогоднего слоя. */
+function xmasSnowbankHtml() {
+  let hills = '';
+  XMAS_SNOWBANK.forEach((h, i) => {
+    const top = 24 - h.h;
+    hills += '<path class="xmas-drift" style="--i:' + i + '" d="M' + h.x + ' 24 Q' + ((h.x + h.w / 2).toFixed(0)) + ' '
+      + (top - h.h * 0.12).toFixed(1) + ' ' + (h.x + h.w) + ' 24 Z" fill="var(--bank)"/>';
+  });
+  return '<svg class="xmas-bank" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + hills + '</svg>';
+}
+
+function xmasEnsureSnowbank() {
+  let bank = document.getElementById('xmasSnowbank');
+  if (!bank) {
+    bank = document.createElement('div');
+    bank.id = 'xmasSnowbank';
+    bank.className = 'xmas-snowbank';
+    bank.setAttribute('aria-hidden', 'true');
+    bank.innerHTML = xmasSnowbankHtml();
+    document.body.appendChild(bank);
+  }
+  return bank;
 }
 
 /** Новогодний колпак на логотип и пара снежинок рядом с надписью. */
@@ -564,6 +617,8 @@ function renderXmas() {
     if (hat) hat.remove();
     const site = document.getElementById('xmasSnowSite');
     if (site) site.remove();
+    const bank = document.getElementById('xmasSnowbank');
+    if (bank) bank.remove();
     if (box) {
       box.classList.add('hidden');
       box.innerHTML = '';
@@ -577,6 +632,7 @@ function renderXmas() {
   document.documentElement.classList.toggle('xmas-multi', cfg.lights === 'multi');
   document.documentElement.style.setProperty('--xmas-bulb', cfg.lights === 'multi' ? '#ffc964' : xmasLightColor(cfg.lights, 0, variant));
   xmasSiteSnow();
+  xmasEnsureSnowbank();
   xmasEnsureHat();
   if (!box) return;
   box.classList.remove('hidden');
@@ -586,7 +642,7 @@ function renderXmas() {
   if (!box.querySelector('.xmas-snow-tree')) {
     const snow = document.createElement('div');
     snow.className = 'xmas-snow-tree';
-    snow.innerHTML = xmasSnowHtml(30, 6, 10, 'xmas-flake', 8, 16, 'px', 1.6);
+    snow.innerHTML = xmasSnowHtml(30, 6, 10, 'xmas-flake', 8, 16, 'px', 1.6, 1.15);
     box.appendChild(snow);
   }
   let wrap = box.querySelector('.xmas-tree-wrap');
@@ -595,7 +651,7 @@ function renderXmas() {
     wrap.className = 'xmas-tree-wrap';
     box.appendChild(wrap);
   }
-  wrap.innerHTML = xmasStarButton() + xmasTreeSvg(variant, iso, cfg.lights);
+  wrap.innerHTML = xmasStarButton(variant, cfg.lights) + xmasTreeSvg(variant, iso, cfg.lights);
 }
 
 /** Хвост рендера: строка про Новый год в панели «Сегодня». */
@@ -758,6 +814,10 @@ window.XmasStyle = {
   ensureSettings: xmasEnsureSettings,
   ensureHat: xmasEnsureHat,
   treeHtml: function (variant, iso, lights) { return xmasTreeSvg(variant, iso, lights); },
-  starHtml: function (r) { return xmasStarSvg(20, 20, r || 11); },
+  starButton: function (variant, lights) { return xmasStarButton(variant, lights); },
+  starSpot: xmasStarSpot,
+  starColors: XMAS_STAR_COLORS,
+  snowbank: xmasSnowbankHtml,
+  box: { w: XMAS_VIEW_W, h: XMAS_VIEW_H, top: XMAS_TOP, boxH: XMAS_BOX_H },
   reduceMotion: xmasReduceMotion
 };
