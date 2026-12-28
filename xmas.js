@@ -494,7 +494,7 @@ function xmasSnowHtml(count, sizeMin, sizeMax, prefix, durMin, durMax, driftUnit
   for (let i = 0; i < count; i++) {
     const size = (sizeMin + ((i * 37) % Math.max(1, sizeMax - sizeMin + 1))).toFixed(1);
     const left = ((i * 61 + 13) % 100).toFixed(1);
-    const opacity = (0.3 + ((i * 23) % 4) * 0.09).toFixed(2);
+    const opacity = (0.5 + ((i * 23) % 4) * 0.1).toFixed(2);
     const dur = (dMin + ((i * 29) % Math.max(1, dMax - dMin + 1))).toFixed(1);
     const delay = (-((i * 17) % 16)).toFixed(1);
     const spin = (7 + ((i * 13) % 9)).toFixed(1);

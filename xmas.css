@@ -17,7 +17,7 @@
 
 .xmas-side {
   position: absolute;
-  top: 8px; right: 8px;
+  top: 38px; right: 8px;
   width: 160px; height: 158px;
   z-index: 6;
   pointer-events: none; /* кликабельна только звезда */
@@ -204,7 +204,7 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   pointer-events: none;
   z-index: 6;
   overflow: hidden;
-  --flake: #eaf3ff;
+  --flake: #66b0f5;   /* яркая голубая снежинка для тёмной темы */
   --fall: 115vh;
   --flake-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><path d='M12 2v20M3.8 6.8l16.4 10.4M20.2 6.8L3.8 17.2'/><path d='M12 5.6l2.4-2.4M12 5.6L9.6 3.2M12 18.4l2.4 2.4M12 18.4l-2.4 2.4'/></g></svg>");
 }
@@ -214,7 +214,7 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   top: 0; right: -4px; bottom: -4px; left: -4px;
   overflow: hidden;
   z-index: 2;          /* снег летит поверх ёлки, но клики сквозь него проходят */
-  --flake: #f2f8ff;
+  --flake: #86c4ff;   /* у ёлки — светлее и голубее */
 }
 /* Свой путь у каждой снежинки слоя: у ёлки — высота её области, а не окна.
    Правило именно на снежинку, иначе переменная на самом элементе (.xmas-flake)
@@ -222,8 +222,8 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
 .xmas-snow-tree .xmas-flake { --fall: 200px; }
 .xmas-snow-site .xmas-flake { --fall: 115vh; }
 .xmas-snow-tree .xmas-flake { top: -14%; }
-html[data-theme="light"] .xmas-snow-site { --flake: #6f9dc9; }
-html[data-theme="light"] .xmas-snow-tree { --flake: #9dc0de; }
+html[data-theme="light"] .xmas-snow-site { --flake: #3a86d6; }
+html[data-theme="light"] .xmas-snow-tree { --flake: #5a9ee0; }
 
 /* Плавное падение с покачиванием: три независимые CSS-анимации без JS-цикла
    и без calc() — путь (--fall) у каждого слоя свой: высота окна для общего снега
