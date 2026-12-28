@@ -181,6 +181,82 @@ html.xmas-on .main-inner { padding-bottom: 132px; }
    самой звезды сохраняется. Тема меняет только контур, цвет звезды — из настройки. */
 html[data-theme="light"] .xmas-star { filter: drop-shadow(0 0 2px rgba(18, 58, 105, 0.55)); }
 
+/* ------------------- Гирлянда по верхнему краю окна --------------------- */
+/* От правого края сайдбара до края экрана; на телефоне сайдбар выезжает, поэтому
+   гирлянда идёт во всю ширину. Клики сквозь неё проходят. */
+.xmas-garland-top {
+  position: fixed;
+  top: 0; right: 0; left: 296px;
+  height: 12px;
+  z-index: 5;
+  pointer-events: none;
+  background: var(--xmas-bulb, #ffc964);
+  -webkit-mask-image: var(--xmas-garland-mask);
+  mask-image: var(--xmas-garland-mask);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 26px 12px;
+  mask-size: 26px 12px;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 3px rgba(6, 12, 22, 0.45));
+  animation: xmGlow 3s ease-in-out infinite;
+}
+html.xmas-multi .xmas-garland-top {
+  background: repeating-linear-gradient(90deg,
+    #ffc964 0 13px, #7fd0ff 13px 26px, #ff8fa6 26px 39px, #9ff0b8 39px 52px);
+}
+html[data-theme="light"] .xmas-garland-top { filter: drop-shadow(0 2px 3px rgba(42, 96, 160, 0.32)); }
+@media (max-width: 960px) { .xmas-garland-top { left: 0; } }
+
+/* -------- Гирлянда-полоска под шапкой сайдбара (вместо обычной границы) ----- */
+html.xmas-on .side-head { position: relative; }
+html.xmas-on .side-head::after {
+  content: '';
+  position: absolute;
+  left: 10px; right: 10px; bottom: -1px;
+  height: 11px;
+  background: var(--xmas-bulb, #ffc964);
+  -webkit-mask-image: var(--xmas-garland-mask);
+  mask-image: var(--xmas-garland-mask);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 24px 11px;
+  mask-size: 24px 11px;
+  opacity: 0.9;
+  pointer-events: none;
+  animation: xmGlow 3.2s ease-in-out infinite;
+}
+html.xmas-multi .side-head::after {
+  background: repeating-linear-gradient(90deg,
+    #ffc964 0 12px, #7fd0ff 12px 24px, #ff8fa6 24px 36px, #9ff0b8 36px 48px);
+}
+html[data-theme="light"] .side-head::after { filter: drop-shadow(0 1px 2px rgba(42, 96, 160, 0.3)); }
+
+/* ---------------------- Свечение за ёлкой и подсветка ------------------- */
+.xmas-glows { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+/* Свечение мягкое, поэтому у пятен своя анимация: общая xmGlow мигает от 0.5 до 0.95
+   и превратила бы мягкие пятна в яркие белые круги (это уже поймала проверка). */
+.xmas-glow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--xmas-bulb, #ffd98a) 0%, transparent 70%);
+  opacity: 0.14;
+  pointer-events: none;
+  animation: xmGlowSoft 5.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 1.4s);
+}
+html[data-theme="light"] .xmas-glow { opacity: 0.09; animation-name: xmGlowSoftLight; }
+@keyframes xmGlowSoft { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.2; } }
+@keyframes xmGlowSoftLight { 0%, 100% { opacity: 0.06; } 50% { opacity: 0.13; } }
+/* Наведение на звезду — единственный кликабельный элемент ёлки — подсвечивает всё
+   дерево и свечение. Сама ёлка остаётся прозрачной для кликов. Яркость свечения
+   меняется фильтром: анимация прозрачности перебила бы обычное свойство opacity. */
+.xmas-tree-wrap { transition: filter 220ms ease; }
+html.xmas-on .xmas-side:has(.xmas-star:hover) .xmas-tree-wrap {
+  filter: brightness(1.14) drop-shadow(0 0 6px rgba(255, 214, 140, 0.4));
+}
+html.xmas-on .xmas-side:has(.xmas-star:hover) .xmas-glow { filter: brightness(1.7); }
+
 /* -------------------------------- Гирлянда ------------------------------- */
 .garland-steady .xmas-tdot { opacity: 1; }
 .garland-blink .xmas-tdot { animation: xmBlink 2.8s ease-in-out infinite; }
@@ -375,6 +451,8 @@ html.xmas-on #miniCal .mini-head { margin-top: 26px; }
   .xmas-snow-site, .xmas-snow-tree { display: none; }
   .xmas-tdot, .xmas-bauble, .xmas-sparkle, .xmas-star svg,
   .xmas-hat .xmas-brand-flake,
+  .xmas-garland-top, .xmas-glow,
+  html.xmas-on .side-head::after,
   html.xmas-on .today-item .today-icon::after,
   html.xmas-on .today-item .today-name::after,
   html.xmas-on .cal-head h2::after,

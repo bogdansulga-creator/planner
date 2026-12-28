@@ -15,6 +15,8 @@ function applyTheme(theme) {
   /* Цвет строки браузера / системной панели телефона под текущую тему */
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', value === 'light' ? '#f4f6fb' : '#0e1116');
+  /* Новогодний слой (необязательный) перекрашивает строку браузера поверх темы */
+  if (window.XmasStyle && XmasStyle.chrome) XmasStyle.chrome();
 }
 
 /* ================================ Таймер ================================ */

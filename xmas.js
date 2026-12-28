@@ -276,12 +276,13 @@ function xmasRandom(seed) {
   };
 }
 
-/** План подарков на дату: 3–5 обычные дни, 5–6 — 31 декабря и 1 января.
-    Часть коробок остаётся за кроной, часть выходит вперёд — читается глубина. */
+/** План подарков на дату: не меньше четырёх (правило автора) — 4–5 в обычные дни,
+    5–6 — 31 декабря и 1 января. Часть коробок остаётся за кроной, часть выходит
+    вперёд — читается глубина. */
 function xmasGiftPlan(iso, variant) {
   const v = XMAS_TREES[variant] ? variant : 1;
   const rnd = xmasRandom(xmasSeed('gifts-' + v + '-' + iso));
-  const count = v === 4 ? 5 + (rnd() > 0.5 ? 1 : 0) : 3 + Math.floor(rnd() * 3);
+  const count = v === 4 ? 5 + (rnd() > 0.5 ? 1 : 0) : 4 + Math.floor(rnd() * 2);
   const kinds = [0, 1, 2, 3, 4, 5];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
@@ -628,6 +629,54 @@ function xmasEnsureHat() {
   return hat;
 }
 
+/** Мягкое свечение за ёлкой: четыре пятна света, тихо перемигивают. Координаты
+    подобраны внутри поля 160×178, поэтому свечение не выходит за сайдбар. */
+function xmasGlowHtml() {
+  const spots = [
+    { x: 36, y: 46, s: 62 },
+    { x: 118, y: 38, s: 52 },
+    { x: 80, y: 98, s: 66 },
+    { x: 46, y: 138, s: 44 }
+  ];
+  return spots.map((spot, i) => '<i class="xmas-glow" style="--i:' + i + ';left:' + Math.round(spot.x - spot.s / 2)
+    + 'px;top:' + Math.round(spot.y - spot.s / 2) + 'px;width:' + spot.s + 'px;height:' + spot.s + 'px"></i>').join('');
+}
+
+/** Гирлянда по верхнему краю окна: от правого края сайдбара до края экрана. */
+function xmasEnsureTopGarland() {
+  let strip = document.getElementById('xmasGarlandTop');
+  if (!strip) {
+    strip = document.createElement('div');
+    strip.id = 'xmasGarlandTop';
+    strip.className = 'xmas-garland-top';
+    strip.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(strip);
+  }
+  return strip;
+}
+
+/* Праздничная строка браузера: заголовок вкладки и цвет системной панели телефона.
+   Обычные цвета — те же, что ставит applyTheme в app.js; оформление их перекрывает. */
+const XMAS_BASE_TITLE = document.title;
+const XMAS_CHROME = { dark: '#12241a', light: '#e8f4ea' };
+const XMAS_CHROME_PLAIN = { dark: '#0e1116', light: '#f4f6fb' };
+
+/** Вызывается из renderXmas и из applyTheme (см. app.js): держит заголовок вкладки
+    и цвет панели в праздничном виде, а при выключении оформления возвращает исходный. */
+function xmasChrome() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const scheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  if (!xmasActive()) {
+    document.title = XMAS_BASE_TITLE;
+    if (meta) meta.setAttribute('content', XMAS_CHROME_PLAIN[scheme]);
+    return;
+  }
+  const md = xmasTodayISO().slice(5);
+  const holiday = md === '12-31' || md === '01-01';
+  document.title = holiday ? 'Планер — С Новым годом!' : 'Планер 🎄';
+  if (meta) meta.setAttribute('content', XMAS_CHROME[scheme]);
+}
+
 /** Точка входа: ёлка, подарки, колпак и снег (или ничего, если выключено). */
 function renderXmas() {
   const box = document.getElementById('xmasSide');
@@ -640,6 +689,9 @@ function renderXmas() {
     if (site) site.remove();
     const bank = document.getElementById('xmasSnowbank');
     if (bank) bank.remove();
+    const strip = document.getElementById('xmasGarlandTop');
+    if (strip) strip.remove();
+    xmasChrome();
     if (box) {
       box.classList.add('hidden');
       box.innerHTML = '';
@@ -654,7 +706,9 @@ function renderXmas() {
   document.documentElement.style.setProperty('--xmas-bulb', cfg.lights === 'multi' ? '#ffc964' : xmasLightColor(cfg.lights, 0, variant));
   xmasSiteSnow();
   xmasEnsureSnowbank();
+  xmasEnsureTopGarland();
   xmasEnsureHat();
+  xmasChrome();
   if (!box) return;
   box.classList.remove('hidden');
   box.className = 'xmas-side variant-' + variant + ' garland-' + cfg.garland + ' lights-' + cfg.lights;
@@ -665,6 +719,13 @@ function renderXmas() {
     snow.className = 'xmas-snow-tree';
     snow.innerHTML = xmasSnowHtml(30, 6, 10, 'xmas-flake', 8, 16, 'px', 1.6, 1.15);
     box.appendChild(snow);
+  }
+  if (!box.querySelector('.xmas-glow')) {
+    const glows = document.createElement('div');
+    glows.className = 'xmas-glows';
+    glows.setAttribute('aria-hidden', 'true');
+    glows.innerHTML = xmasGlowHtml();
+    box.insertBefore(glows, box.firstChild);
   }
   let wrap = box.querySelector('.xmas-tree-wrap');
   if (!wrap) {
@@ -839,6 +900,9 @@ window.XmasStyle = {
   starSpot: xmasStarSpot,
   starColors: XMAS_STAR_COLORS,
   snowbank: xmasSnowbankHtml,
+  glowHtml: xmasGlowHtml,
+  ensureTopGarland: xmasEnsureTopGarland,
+  chrome: xmasChrome,
   box: { w: XMAS_VIEW_W, h: XMAS_VIEW_H, top: XMAS_TOP, boxH: XMAS_BOX_H },
   reduceMotion: xmasReduceMotion
 };
