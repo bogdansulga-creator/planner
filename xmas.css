@@ -17,7 +17,7 @@
 
 .xmas-side {
   position: absolute;
-  top: 2px; right: 8px;
+  top: 8px; right: 8px;
   width: 160px; height: 158px;
   z-index: 6;
   pointer-events: none; /* кликабельна только звезда */
