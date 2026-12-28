@@ -24,7 +24,7 @@
   user-select: none;
 }
 .xmas-side.hidden { display: none; }
-.xmas-tree-wrap { position: absolute; inset: 0; }
+.xmas-tree-wrap { position: absolute; inset: 0; z-index: 1; }
 .xmas-tree { display: block; width: 100%; height: 100%; overflow: visible; opacity: 0.96; }
 .xmas-shadow { fill: rgba(0, 0, 0, 0.2); }
 html[data-theme="light"] .xmas-shadow { fill: rgba(32, 48, 74, 0.12); }
@@ -177,6 +177,8 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   width: var(--s, 14px);
   height: var(--s, 14px);
   background: var(--flake, #eaf3ff);
+  /* Форма снежинки — по умолчанию у любой снежинки, цвет берётся из --flake слоя. */
+  --flake-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><path d='M12 2v20M3.8 6.8l16.4 10.4M20.2 6.8L3.8 17.2'/><path d='M12 5.6l2.4-2.4M12 5.6L9.6 3.2M12 18.4l2.4 2.4M12 18.4l-2.4 2.4'/></g></svg>");
   -webkit-mask-image: var(--flake-mask);
   mask-image: var(--flake-mask);
   -webkit-mask-repeat: no-repeat;
@@ -184,7 +186,16 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   -webkit-mask-size: contain;
   mask-size: contain;
   opacity: var(--o, 0.45);
-  animation: xmFall var(--d, 14s) linear infinite;
+  /* Падение: путь слоя (--fall) и покачивание вбок (--driftA/--driftB) — обычные
+     длины без calc(), поэтому браузер ведёт анимацию на видеокарте и не
+     пересчитывает стили каждый кадр. */
+  --fall: 115vh;   /* путь за один цикл: у слоя по всей странице — высота окна */
+  --driftA: 0px;
+  --driftB: 0px;
+  animation:
+    xmFall var(--d, 14s) linear infinite,
+    xmSway 3.8s ease-in-out infinite,
+    xmSpin var(--sp, 11s) linear infinite;
   animation-delay: var(--t, 0s);
 }
 .xmas-snow-site {
@@ -194,6 +205,7 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   z-index: 6;
   overflow: hidden;
   --flake: #eaf3ff;
+  --fall: 115vh;
   --flake-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><path d='M12 2v20M3.8 6.8l16.4 10.4M20.2 6.8L3.8 17.2'/><path d='M12 5.6l2.4-2.4M12 5.6L9.6 3.2M12 18.4l2.4 2.4M12 18.4l-2.4 2.4'/></g></svg>");
 }
 /* Снег вокруг ёлки и подарков: меньше снежинки, та же область, что у ёлки. */
@@ -201,19 +213,33 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
   position: absolute;
   top: 0; right: -4px; bottom: -4px; left: -4px;
   overflow: hidden;
+  z-index: 2;          /* снег летит поверх ёлки, но клики сквозь него проходят */
   --flake: #f2f8ff;
 }
+/* Свой путь у каждой снежинки слоя: у ёлки — высота её области, а не окна.
+   Правило именно на снежинку, иначе переменная на самом элементе (.xmas-flake)
+   перебивает значение, унаследованное от слоя. */
+.xmas-snow-tree .xmas-flake { --fall: 200px; }
+.xmas-snow-site .xmas-flake { --fall: 115vh; }
 .xmas-snow-tree .xmas-flake { top: -14%; }
 html[data-theme="light"] .xmas-snow-site { --flake: #6f9dc9; }
 html[data-theme="light"] .xmas-snow-tree { --flake: #9dc0de; }
 
-/* Падение с покачиванием: одна CSS-анимация, без JS-цикла. */
+/* Плавное падение с покачиванием: три независимые CSS-анимации без JS-цикла
+   и без calc() — путь (--fall) у каждого слоя свой: высота окна для общего снега
+   и высота области ёлки для местного. Вбок снежинки идут в разные стороны
+   (--driftA/--driftB со своим знаком у каждой) и медленно поворачиваются. */
 @keyframes xmFall {
-  0% { transform: translate3d(0, -12%, 0) rotate(0deg); }
-  25% { transform: translate3d(calc(var(--drift, 0px) * 0.7), 22%, 0) rotate(46deg); }
-  50% { transform: translate3d(calc(var(--drift, 0px) * -0.3), 50%, 0) rotate(92deg); }
-  75% { transform: translate3d(calc(var(--drift, 0px) * 0.55), 78%, 0) rotate(138deg); }
-  100% { transform: translate3d(calc(var(--drift, 0px) * -0.2), 112%, 0) rotate(184deg); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, var(--fall), 0); }
+}
+@keyframes xmSway {
+  0%, 100% { translate: var(--driftA) 0; }
+  50% { translate: var(--driftB) 0; }
+}
+@keyframes xmSpin {
+  from { rotate: 0deg; }
+  to { rotate: 200deg; }
 }
 
 /* --------------------------- Раздел в настройках ------------------------ */

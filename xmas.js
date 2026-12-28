@@ -480,18 +480,29 @@ function xmasStarButton() {
 
 /* --------------------------------- Снег --------------------------------- */
 
-/** Летящий снег: разметка создаётся один раз, дальше всё делает CSS. */
-function xmasSnowHtml(count, sizeMin, sizeMax, prefix) {
+/** Летящий снег: разметка создаётся один раз, дальше всё делает CSS.
+    Путь задаётся переменной слоя (--fall), покачивание вбок — двумя длинами
+    (--driftA/--driftB) со своим знаком у каждой снежинки, поэтому они идут
+    в разные стороны. Единицы сноса зависят от слоя: у общего снега — vh
+    (доля окна), у снега вокруг ёлки — px (область ёлки маленькая). */
+function xmasSnowHtml(count, sizeMin, sizeMax, prefix, durMin, durMax, driftUnit, driftScale) {
+  const dMin = durMin || 12;
+  const dMax = durMax || 26;
+  const unit = driftUnit || 'px';
+  const scale = driftScale || 1;
   let html = '';
   for (let i = 0; i < count; i++) {
     const size = (sizeMin + ((i * 37) % Math.max(1, sizeMax - sizeMin + 1))).toFixed(1);
     const left = ((i * 61 + 13) % 100).toFixed(1);
     const opacity = (0.3 + ((i * 23) % 4) * 0.09).toFixed(2);
-    const dur = (12 + ((i * 29) % 14)).toFixed(1);
+    const dur = (dMin + ((i * 29) % Math.max(1, dMax - dMin + 1))).toFixed(1);
     const delay = (-((i * 17) % 16)).toFixed(1);
-    const drift = (((i * 31) % 9) - 4) * 9;
+    const spin = (7 + ((i * 13) % 9)).toFixed(1);
+    const driftA = (((i * 31) % 11) - 5) * scale;
+    const driftB = ((3 - ((i * 17) % 7)) * 0.6 * scale).toFixed(2);
     html += '<i class="' + prefix + '" style="--x:' + left + '%;--s:' + size + 'px;--o:' + opacity
-      + ';--d:' + dur + 's;--t:' + delay + 's;--drift:' + drift + 'px"></i>';
+      + ';--d:' + dur + 's;--t:' + delay + 's;--sp:' + spin + 's;--driftA:' + driftA.toFixed(2) + unit
+      + ';--driftB:' + driftB + unit + '"></i>';
   }
   return html;
 }
@@ -512,7 +523,7 @@ function xmasSiteSnow() {
     layer.setAttribute('aria-hidden', 'true');
     document.body.appendChild(layer);
   }
-  if (!layer.childElementCount) layer.innerHTML = xmasSnowHtml(13, 16, 22, 'xmas-flake');
+  if (!layer.childElementCount) layer.innerHTML = xmasSnowHtml(13, 16, 22, 'xmas-flake', 12, 26, 'vh', 1);
   return layer;
 }
 
@@ -575,7 +586,7 @@ function renderXmas() {
   if (!box.querySelector('.xmas-snow-tree')) {
     const snow = document.createElement('div');
     snow.className = 'xmas-snow-tree';
-    snow.innerHTML = xmasSnowHtml(30, 6, 10, 'xmas-flake');
+    snow.innerHTML = xmasSnowHtml(30, 6, 10, 'xmas-flake', 8, 16, 'px', 1.6);
     box.appendChild(snow);
   }
   let wrap = box.querySelector('.xmas-tree-wrap');
