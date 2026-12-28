@@ -1,13 +1,13 @@
 /* ==========================================================================
    Новогоднее оформление «Планера» — необязательный слой.
 
-   Всё состояние живёт в ОТДЕЛЬНОМ ключе localStorage (planner.xmas.v1),
-   поэтому экспорт и импорт JSON планера оформление с собой не тащат.
+   Состояние живёт в ОТДЕЛЬНОМ ключе localStorage (planner.xmas.v1), поэтому
+   экспорт и импорт JSON планера оформление с собой не тащат.
 
-   Что внутри: ёлка в сайдбаре (4 варианта по дате), подарки под ней,
-   гирлянда с режимами, цвет огней, снег, акценты в календарях и строка
-   «до Нового года». Выключение — в «Настройках» → «Оформление», либо
-   автоматически вне сезона (15 января — 14 ноября).
+   Ёлка: 160×158 px в правой части сайдбара, справа от подписей меню и выше
+   мини-календаря, так что кнопка «+», пункты «Сегодня»/«Календарь», мини-календарь
+   и список проектов остаются свободными. Клики сквозь ёлку проходят: у слоя
+   pointer-events: none, кликабельна только звезда.
    ========================================================================== */
 
 const XMAS_KEY = 'planner.xmas.v1';
@@ -23,78 +23,102 @@ const XMAS_GARLAND_LABELS = {
   multicolor: 'Разноцветное переливание'
 };
 
-/** Цвет огней — параметр в настройках. */
-const XMAS_LIGHTS = ['warm', 'cold', 'multi'];
-const XMAS_LIGHT_LABELS = { warm: 'Тёплый', cold: 'Холодный', multi: 'Разноцветный' };
+/** Цвет огней — параметр в настройках. «Как на ёлке» — палитра варианта. */
+const XMAS_LIGHTS = ['auto', 'warm', 'cold', 'multi'];
+const XMAS_LIGHT_LABELS = {
+  auto: 'Как на ёлке',
+  warm: 'Тёплый',
+  cold: 'Холодный',
+  multi: 'Разноцветный'
+};
 const XMAS_LIGHT_FILL = { warm: '#ffc964', cold: '#d9ecff' };
 
-/** Палитра шариков: они всегда разноцветные. */
-const XMAS_BAUBLE_COLORS = ['#e8483f', '#f7b731', '#3f8ce8', '#3fbf7f', '#b566e8', '#ff7a45'];
-
-const XMAS_VIEW_W = 156;
-const XMAS_VIEW_H = 262;
+const XMAS_VIEW_W = 160;
+const XMAS_VIEW_H = 158;
 
 /* --------------------------- Четыре ёлки -------------------------------- */
-/* tiers: ярусы — y (верх), w (ширина низа), h (высота), гapы между ярусами дают объём.
-   snow: 0 — без снега, 1 — снег на верхушках, 2 — снежная крона (белый градиент). */
+/* tiers: ярусы сверху вниз — y (верх), w (ширина низа), h (высота).
+   Между ярусами оставлен зазор, в нём виден ствол.
+   snow: 0 — без снега, 2 — белые «шапки» на ярусах (только зелёная со снегом).
+   palette: цвета шаров по кругу; star: радиус звезды; stars: нитей гирлянды. */
 const XMAS_TREES = {
   1: {
-    name: 'Ель',
-    snow: 1,
-    apexHalf: 0.17,
-    notches: 8,
-    tiers: [{ y: 26, w: 62, h: 48 }, { y: 68, w: 94, h: 56 }, { y: 116, w: 128, h: 62 }],
-    trunk: { w: 15, h: 36 },
-    baubles: [{ x: -0.3, y: 66, r: 6 }, { x: 0.28, y: 58, r: 5.4 }, { x: 0, y: 92, r: 6.4 }, { x: -0.36, y: 118, r: 5.8 }, { x: 0.34, y: 132, r: 6.2 }, { x: 0.02, y: 148, r: 6.6 }]
+    name: 'Классическая зелёная',
+    snow: 0,
+    tiers: [{ y: 26, w: 56, h: 34 }, { y: 66, w: 90, h: 36 }, { y: 108, w: 124, h: 34 }],
+    trunk: { top: 58, w: 16, bottom: 154 },
+    palette: ['#e03131', '#ffd23f'],
+    strands: [{ color: '#ffc964' }],
+    baubles: [
+      { x: -0.24, y: 52, r: 6 }, { x: 0.24, y: 58, r: 5.6 },
+      { x: -0.36, y: 90, r: 6.2 }, { x: 0.36, y: 98, r: 5.8 },
+      { x: -0.5, y: 130, r: 6.4 }, { x: 0.5, y: 138, r: 6.6 }
+    ],
+    star: 11,
+    sparkles: 0
   },
   2: {
-    name: 'Ель в снегу',
+    name: 'Зелёная со снегом',
     snow: 2,
-    apexHalf: 0.19,
-    notches: 8,
-    tiers: [{ y: 22, w: 58, h: 48 }, { y: 62, w: 90, h: 54 }, { y: 108, w: 124, h: 60 }],
-    trunk: { w: 14, h: 32 },
-    baubles: [{ x: -0.26, y: 62, r: 5.6 }, { x: 0.3, y: 74, r: 6.2 }, { x: -0.34, y: 112, r: 5.8 }, { x: 0.3, y: 122, r: 6.4 }, { x: 0, y: 140, r: 5.4 }]
+    tiers: [{ y: 26, w: 56, h: 34 }, { y: 66, w: 90, h: 36 }, { y: 108, w: 124, h: 34 }],
+    trunk: { top: 58, w: 16, bottom: 154 },
+    palette: ['#cfe4f7', '#8fb8e0'],
+    strands: [{ color: '#dbeeff' }],
+    baubles: [
+      { x: -0.24, y: 52, r: 6 }, { x: 0.24, y: 58, r: 5.6 },
+      { x: -0.36, y: 90, r: 6.2 }, { x: 0.36, y: 98, r: 5.8 },
+      { x: -0.5, y: 130, r: 6.4 }, { x: 0.5, y: 138, r: 6.6 }
+    ],
+    star: 11,
+    sparkles: 0
   },
   3: {
-    name: 'Сосна',
-    snow: 1,
-    apexHalf: 0.21,
-    notches: 6,
-    tiers: [{ y: 30, w: 46, h: 40 }, { y: 80, w: 78, h: 44 }, { y: 130, w: 112, h: 50 }],
-    trunk: { w: 17, h: 46 },
-    baubles: [{ x: -0.24, y: 76, r: 5.6 }, { x: 0.26, y: 90, r: 6 }, { x: -0.3, y: 138, r: 6.2 }, { x: 0.32, y: 152, r: 5.6 }]
+    name: 'Тёплая золотистая',
+    snow: 0,
+    tiers: [{ y: 28, w: 54, h: 32 }, { y: 66, w: 88, h: 36 }, { y: 108, w: 122, h: 34 }],
+    trunk: { top: 58, w: 16, bottom: 154 },
+    palette: ['#ffd873', '#e08b2c'],
+    strands: [{ color: '#ffce7a' }, { color: '#ffb347' }],
+    baubles: [
+      { x: -0.24, y: 52, r: 6 }, { x: 0.24, y: 58, r: 5.6 },
+      { x: -0.38, y: 90, r: 6.2 }, { x: 0.38, y: 98, r: 5.8 },
+      { x: -0.52, y: 130, r: 6.4 }, { x: 0.52, y: 138, r: 6.6 }
+    ],
+    star: 11.5,
+    sparkles: 0
   },
   4: {
-    name: 'Нарядная',
-    snow: 1,
-    apexHalf: 0.18,
-    notches: 7,
-    tiers: [{ y: 20, w: 66, h: 50 }, { y: 64, w: 102, h: 56 }, { y: 112, w: 138, h: 64 }],
-    trunk: { w: 15, h: 32 },
+    name: 'Новогодняя',
+    snow: 0,
+    tiers: [{ y: 24, w: 64, h: 36 }, { y: 66, w: 102, h: 38 }, { y: 110, w: 140, h: 34 }],
+    trunk: { top: 58, w: 17, bottom: 154 },
+    palette: ['#ff4d4f', '#ffd23f'],
+    strands: [{ color: '#ffd23f' }, { color: '#ff6b6b' }],
     baubles: [
-      { x: -0.3, y: 62, r: 7 }, { x: 0.3, y: 54, r: 6.4 }, { x: 0.02, y: 84, r: 6.8 },
-      { x: -0.36, y: 110, r: 6.6 }, { x: 0.36, y: 118, r: 7 }, { x: -0.16, y: 146, r: 7 },
-      { x: 0.18, y: 158, r: 6.4 }, { x: 0.02, y: 176, r: 6.8 }
-    ]
+      { x: -0.26, y: 50, r: 6.2 }, { x: 0.26, y: 56, r: 5.8 }, { x: 0.02, y: 78, r: 5.6 },
+      { x: -0.4, y: 90, r: 6.4 }, { x: 0.4, y: 98, r: 6 },
+      { x: -0.56, y: 130, r: 6.8 }, { x: 0.56, y: 138, r: 6.6 }, { x: 0.0, y: 142, r: 6.2 }
+    ],
+    star: 12.5,
+    sparkles: 5
   }
 };
 
 /* ------------------------- Подарки под ёлкой ---------------------------- */
-/* Шесть разных коробок: размеры, цвета, банты и ленты. */
+/* Шесть разных коробок: размеры 20–30 px, яркие цвета и простые узоры. */
 const XMAS_GIFTS = [
-  { w: 40, h: 30, box: '#c0392b', lid: '#e74c3c', ribbon: '#f6d365', bow: 'left', dots: false },
-  { w: 28, h: 38, box: '#2b6cb0', lid: '#3182ce', ribbon: '#ffffff', bow: 'top', dots: false },
-  { w: 46, h: 26, box: '#2f855a', lid: '#38a169', ribbon: '#ffe066', bow: 'double', dots: true },
-  { w: 33, h: 33, box: '#805ad5', lid: '#9f7aea', ribbon: '#fdf6b2', bow: 'top', dots: true },
-  { w: 24, h: 24, box: '#d69e2e', lid: '#ecc94b', ribbon: '#7b341e', bow: 'left', dots: false },
-  { w: 42, h: 32, box: '#0987a0', lid: '#22b8cf', ribbon: '#ffffff', bow: 'double', dots: false }
+  { w: 28, h: 24, box: '#e5484d', lid: '#ff6b6b', ribbon: '#ffd23f', bow: 'left', pattern: 'dots' },
+  { w: 22, h: 28, box: '#3b82f6', lid: '#60a5fa', ribbon: '#ffffff', bow: 'top', pattern: 'stripes' },
+  { w: 30, h: 22, box: '#22a06b', lid: '#34d399', ribbon: '#fde68a', bow: 'double', pattern: 'tree' },
+  { w: 24, h: 26, box: '#f0b429', lid: '#fbbf24', ribbon: '#7c2d12', bow: 'top', pattern: 'snowflake' },
+  { w: 26, h: 22, box: '#8b5cf6', lid: '#a78bfa', ribbon: '#fef3c7', bow: 'left', pattern: 'stripes' },
+  { w: 20, h: 24, box: '#06b6d4', lid: '#22d3ee', ribbon: '#0e7490', bow: 'double', pattern: 'dots' }
 ];
 
 /* ------------------------- Хранилище оформления ------------------------- */
 
 function xmasDefaults() {
-  return { manual: false, on: true, garland: 'steady', lights: 'warm' };
+  return { manual: false, on: true, garland: 'steady', lights: 'auto' };
 }
 
 function xmasLoad() {
@@ -149,7 +173,7 @@ function xmasActive() {
   return !xmasAutoOff(xmasTodayISO());
 }
 
-/** Вариант ёлки по дате: 31.12 и 01.01 — 4 (нарядная), иначе 1..3. */
+/** Вариант ёлки по дате: 31.12 и 01.01 — 4 (новогодняя), иначе 1..3. */
 function xmasVariantForDate(iso) {
   const md = String(iso).slice(5);
   if (md === '12-31' || md === '01-01') return 4;
@@ -158,7 +182,7 @@ function xmasVariantForDate(iso) {
   return ((day + month * 31) % 3) + 1;
 }
 
-/** Зимние акценты рядом с числами: 31.12, 01.01, 07.01. */
+/** Зимние акценты рядом с числами: 31.12 и 01.01 — звезда, 07.01 — снежинка. */
 function xmasMarkForDate(iso) {
   const md = String(iso).slice(5);
   if (md === '12-31' || md === '01-01') return 'star';
@@ -199,7 +223,7 @@ function xmasTodayNote(iso) {
 
 /* ------------------------- Детерминированный выбор ---------------------- */
 
-/** Простой генератор по строке даты: один и тот же день — один и тот же набор. */
+/** Простой генератор по строке: один и тот же день — один и тот же набор. */
 function xmasSeed(iso) {
   let h = 2166136261;
   const text = String(iso);
@@ -218,32 +242,42 @@ function xmasRandom(seed) {
   };
 }
 
-/** План подарков на дату: от трёх до пяти, часть за ёлкой, часть перед ней. */
-function xmasGiftPlan(iso) {
-  const rnd = xmasRandom(xmasSeed('gifts-' + iso));
-  const count = 3 + Math.floor(rnd() * 3); /* 3..5 */
-  const plan = [];
-  const step = XMAS_VIEW_W / (count + 1);
-  for (let i = 0; i < count; i++) {
-    const kind = Math.floor(rnd() * XMAS_GIFTS.length);
-    const jitter = (rnd() - 0.5) * step * 0.4;
-    plan.push({
-      kind,
-      x: Math.round(step * (i + 1) + jitter),
-      front: rnd() > 0.55,
-      flip: rnd() > 0.5
-    });
+/** План подарков на дату: 3–5 обычные дни, 5–6 — 31 декабря и 1 января.
+    Часть коробок остаётся за кроной, часть выходит вперёд — читается глубина. */
+function xmasGiftPlan(iso, variant) {
+  const v = XMAS_TREES[variant] ? variant : 1;
+  const rnd = xmasRandom(xmasSeed('gifts-' + v + '-' + iso));
+  const count = v === 4 ? 5 + (rnd() > 0.5 ? 1 : 0) : 3 + Math.floor(rnd() * 3);
+  const kinds = [0, 1, 2, 3, 4, 5];
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = kinds[i];
+    kinds[i] = kinds[j];
+    kinds[j] = t;
   }
+  const picked = kinds.slice(0, count);
+  const behind = count <= 3 ? 1 : (count <= 5 ? 2 : 3);
+  const step = (XMAS_VIEW_W - 12) / count;
+  const plan = picked.map((kind, i) => ({
+    kind,
+    x: Math.round(6 + step * (i + 0.5) + (rnd() - 0.5) * step * 0.28),
+    front: false,
+    flip: rnd() > 0.5
+  }));
   plan.sort((a, b) => a.x - b.x);
+  /* середина ряда уходит за крону, крайние выходят вперёд */
+  const midStart = Math.floor((count - behind) / 2);
+  plan.forEach((g, i) => { g.front = i < midStart || i >= midStart + behind; });
   return plan;
 }
 
 /* ------------------------------- Рисование ------------------------------ */
 
-function xmasTierPath(cx, tier, apexHalf, notches) {
+function xmasTierPath(cx, tier, apexHalf) {
   const left = cx - tier.w / 2;
   const right = cx + tier.w / 2;
   const bottom = tier.y + tier.h;
+  const notches = Math.max(5, Math.round(tier.w / 15));
   const step = tier.w / notches;
   let d = 'M' + left.toFixed(1) + ' ' + bottom.toFixed(1);
   d += ' L' + (cx - tier.w * apexHalf).toFixed(1) + ' ' + tier.y.toFixed(1);
@@ -252,7 +286,7 @@ function xmasTierPath(cx, tier, apexHalf, notches) {
   for (let i = 0; i < notches; i++) {
     const up = right - step * (i + 0.5);
     const down = right - step * (i + 1);
-    d += ' L' + up.toFixed(1) + ' ' + (bottom - tier.h * 0.15).toFixed(1);
+    d += ' L' + up.toFixed(1) + ' ' + (bottom - tier.h * 0.16).toFixed(1);
     if (i < notches - 1) d += ' L' + down.toFixed(1) + ' ' + bottom.toFixed(1);
   }
   return d + ' Z';
@@ -268,100 +302,168 @@ function xmasStarPath(cx, cy, r) {
   return d + ' Z';
 }
 
-/** Огни на ярусах: цвет зависит от настройки «Цвет огней». */
-function xmasLightColor(lights, index) {
+/** Цвет огней: 'auto' — палитра варианта, иначе выбранный в настройках. */
+function xmasLightColor(lights, index, variant) {
   if (lights === 'multi') return 'hsl(' + Math.round((index * 47) % 360) + ' 88% 62%)';
-  return XMAS_LIGHT_FILL[lights] || XMAS_LIGHT_FILL.warm;
+  if (lights === 'warm' || lights === 'cold') return XMAS_LIGHT_FILL[lights];
+  const tree = XMAS_TREES[variant] || XMAS_TREES[1];
+  return tree.strands[index % tree.strands.length].color;
 }
 
-/** Подарок: коробка, крышка, лента, бант и мелкий рисунок. */
-function xmasGiftSvg(gift, x, y, flip) {
-  const g = XMAS_GIFTS[gift] || XMAS_GIFTS[0];
-  const left = x - g.w / 2;
-  const top = y - g.h;
-  const lidH = Math.max(6, g.h * 0.26);
-  const ribbonW = Math.max(4, g.w * 0.13);
-  const bowX = flip ? left + g.w * 0.3 : left + g.w * 0.7;
-  let out = '<g class="xmas-gift">';
-  out += '<rect x="' + left + '" y="' + top + '" width="' + g.w + '" height="' + g.h + '" rx="3" fill="' + g.box + '"/>';
-  out += '<rect x="' + left + '" y="' + top + '" width="' + g.w + '" height="' + lidH + '" rx="3" fill="' + g.lid + '"/>';
-  out += '<rect x="' + (x - ribbonW / 2) + '" y="' + top + '" width="' + ribbonW + '" height="' + g.h + '" fill="' + g.ribbon + '" opacity="0.9"/>';
-  out += '<rect x="' + left + '" y="' + (top + lidH) + '" width="' + g.w + '" height="' + Math.max(3, g.h * 0.12) + '" fill="' + g.ribbon + '" opacity="0.85"/>';
-  if (g.dots) {
-    out += '<circle cx="' + (left + g.w * 0.22).toFixed(1) + '" cy="' + (top + g.h * 0.62).toFixed(1) + '" r="2" fill="' + g.ribbon + '"/>';
-    out += '<circle cx="' + (left + g.w * 0.78).toFixed(1) + '" cy="' + (top + g.h * 0.68).toFixed(1) + '" r="2" fill="' + g.ribbon + '"/>';
+/** Звезда: сияние, лучи и золотая середина. */
+function xmasStarSvg(cx, cy, r) {
+  let rays = '';
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const x1 = cx + Math.cos(a) * r * 1.15;
+    const y1 = cy + Math.sin(a) * r * 1.15;
+    const x2 = cx + Math.cos(a) * r * 1.62;
+    const y2 = cy + Math.sin(a) * r * 1.62;
+    rays += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1)
+      + '" stroke="var(--xm-star-glow)" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>';
   }
-  const bowR = Math.max(4, g.w * 0.13);
+  return '<g class="xmas-star-shape">'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.75).toFixed(1) + '" fill="var(--xm-star-glow)" opacity="0.28" filter="url(#xmBlur)"/>'
+    + rays
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.05).toFixed(1) + '" fill="var(--xm-star-glow)" opacity="0.22"/>'
+    + '<path d="' + xmasStarPath(cx, cy, r) + '" fill="var(--xm-star)"/>'
+    + '<path d="' + xmasStarPath(cx, cy, r * 0.55) + '" fill="#ffffff" opacity="0.55"/>'
+    + '</g>';
+}
+
+/** Простой узор на крышке подарка: снежинка, ёлочка, точки или полоски. */
+function xmasGiftPattern(g, x, y, w, h) {
+  const cx = x + w / 2;
+  const cy = y + h * 0.62;
+  const color = g.ribbon;
+  if (g.pattern === 'dots') {
+    return '<circle cx="' + (x + w * 0.22).toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2" fill="' + color + '"/>'
+      + '<circle cx="' + (x + w * 0.78).toFixed(1) + '" cy="' + (cy + 3).toFixed(1) + '" r="2" fill="' + color + '"/>';
+  }
+  if (g.pattern === 'stripes') {
+    return '<rect x="' + (x + 3).toFixed(1) + '" y="' + (cy - 5).toFixed(1) + '" width="' + (w - 6).toFixed(1) + '" height="1.6" fill="' + color + '" opacity="0.9"/>'
+      + '<rect x="' + (x + 3).toFixed(1) + '" y="' + (cy + 3).toFixed(1) + '" width="' + (w - 6).toFixed(1) + '" height="1.6" fill="' + color + '" opacity="0.9"/>';
+  }
+  if (g.pattern === 'tree') {
+    return '<path d="M' + cx.toFixed(1) + ' ' + (cy - 6).toFixed(1)
+      + ' l4 5 h-2.4 l3.4 4.4 h-10 l3.4 -4.4 h-2.4 z" fill="' + color + '"/>';
+  }
+  /* снежинка */
+  return '<g stroke="' + color + '" stroke-width="1.3" stroke-linecap="round">'
+    + '<line x1="' + cx.toFixed(1) + '" y1="' + (cy - 6).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + (cy + 6).toFixed(1) + '"/>'
+    + '<line x1="' + (cx - 5).toFixed(1) + '" y1="' + (cy - 3).toFixed(1) + '" x2="' + (cx + 5).toFixed(1) + '" y2="' + (cy + 3).toFixed(1) + '"/>'
+    + '<line x1="' + (cx + 5).toFixed(1) + '" y1="' + (cy - 3).toFixed(1) + '" x2="' + (cx - 5).toFixed(1) + '" y2="' + (cy + 3).toFixed(1) + '"/>'
+    + '</g>';
+}
+
+/** Подарок: коробка, крышка, лента, бант, узор и подсветка сверху. */
+function xmasGiftSvg(kind, x, groundY, flip, back) {
+  const g = XMAS_GIFTS[kind] || XMAS_GIFTS[0];
+  const y = groundY - (back ? 7 : 0) - g.h;
+  const left = x - g.w / 2;
+  const lidH = Math.max(6, g.h * 0.26);
+  const ribbonW = Math.max(3.5, g.w * 0.14);
+  const bowX = flip ? left + g.w * 0.28 : left + g.w * 0.72;
+  const bowR = Math.max(3.6, g.w * 0.14);
+  const edge = 'stroke="rgba(10,14,20,0.35)" stroke-width="0.8"';
+  let out = '<g class="xmas-gift' + (back ? ' is-back' : '') + '">';
+  out += '<rect x="' + left.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + g.w + '" height="' + g.h + '" rx="3" fill="' + g.box + '" ' + edge + '/>';
+  out += '<rect x="' + left.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + g.w + '" height="' + lidH.toFixed(1) + '" rx="3" fill="' + g.lid + '" ' + edge + '/>';
+  out += '<rect x="' + left.toFixed(1) + '" y="' + (y + 1).toFixed(1) + '" width="' + g.w + '" height="1.6" fill="#ffffff" opacity="0.28"/>';
+  out += '<rect x="' + (x - ribbonW / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + ribbonW.toFixed(1) + '" height="' + g.h + '" fill="' + g.ribbon + '" opacity="0.95"/>';
+  out += xmasGiftPattern(g, left, y, g.w, g.h);
   if (g.bow === 'double') {
-    out += '<circle cx="' + (bowX - bowR * 1.1).toFixed(1) + '" cy="' + (top - bowR * 0.5).toFixed(1) + '" r="' + bowR.toFixed(1) + '" fill="' + g.ribbon + '"/>';
-    out += '<circle cx="' + (bowX + bowR * 1.1).toFixed(1) + '" cy="' + (top - bowR * 0.5).toFixed(1) + '" r="' + bowR.toFixed(1) + '" fill="' + g.ribbon + '"/>';
+    out += '<circle cx="' + (bowX - bowR * 1.1).toFixed(1) + '" cy="' + (y - bowR * 0.5).toFixed(1) + '" r="' + bowR.toFixed(1) + '" fill="' + g.ribbon + '" ' + edge + '/>';
+    out += '<circle cx="' + (bowX + bowR * 1.1).toFixed(1) + '" cy="' + (y - bowR * 0.5).toFixed(1) + '" r="' + bowR.toFixed(1) + '" fill="' + g.ribbon + '" ' + edge + '/>';
   } else if (g.bow === 'top') {
-    out += '<circle cx="' + bowX.toFixed(1) + '" cy="' + (top - bowR * 0.6).toFixed(1) + '" r="' + (bowR * 1.2).toFixed(1) + '" fill="' + g.ribbon + '"/>';
+    out += '<circle cx="' + bowX.toFixed(1) + '" cy="' + (y - bowR * 0.6).toFixed(1) + '" r="' + (bowR * 1.2).toFixed(1) + '" fill="' + g.ribbon + '" ' + edge + '/>';
   } else {
-    out += '<path d="M' + (bowX - bowR * 1.6).toFixed(1) + ' ' + (top - bowR * 0.2).toFixed(1)
+    out += '<path d="M' + (bowX - bowR * 1.6).toFixed(1) + ' ' + (y - bowR * 0.2).toFixed(1)
       + ' q' + (bowR * 1.2).toFixed(1) + ' -' + (bowR * 1.6).toFixed(1) + ' ' + (bowR * 3.2).toFixed(1) + ' 0'
-      + ' q-' + (bowR * 1.6).toFixed(1) + ' ' + (bowR * 0.9).toFixed(1) + ' -' + (bowR * 3.2).toFixed(1) + ' 0 Z" fill="' + g.ribbon + '"/>';
+      + ' q-' + (bowR * 1.6).toFixed(1) + ' ' + (bowR * 0.9).toFixed(1) + ' -' + (bowR * 3.2).toFixed(1) + ' 0 Z" fill="' + g.ribbon + '" ' + edge + '/>';
   }
   out += '</g>';
   return out;
 }
 
-/** Полная картинка: подарки за ёлкой, сама ёлка, подарки перед ней. */
-function xmasTreeSvg(variant, iso, lights) {
-  const cfg = XMAS_TREES[variant] || XMAS_TREES[1];
-  const cx = XMAS_VIEW_W / 2;
-  const last = cfg.tiers[cfg.tiers.length - 1];
-  const groundY = XMAS_VIEW_H - 6;
-  const trunkTop = last.y + last.h - 6;
-  const lightMode = XMAS_LIGHTS.indexOf(lights) >= 0 ? lights : 'warm';
-  const plan = xmasGiftPlan(iso || xmasTodayISO());
+/** Блёстки у новогодней ёлки. */
+function xmasSparklesSvg() {
+  const spots = [[28, 40], [126, 62], [40, 96], [122, 112], [80, 24]];
+  return spots.map((s, i) => '<path class="xmas-sparkle" style="--i:' + i + '" d="M' + s[0] + ' ' + (s[1] - 5)
+    + ' L' + (s[0] + 1.7) + ' ' + s[1] + ' L' + (s[0] + 5) + ' ' + (s[1] + 1.7)
+    + ' L' + (s[0] + 1.7) + ' ' + (s[1] + 3.4) + ' L' + s[0] + ' ' + (s[1] + 8.4)
+    + ' L' + (s[0] - 1.7) + ' ' + (s[1] + 3.4) + ' L' + (s[0] - 5) + ' ' + (s[1] + 1.7)
+    + ' L' + (s[0] - 1.7) + ' ' + s[1] + ' Z" fill="#fff7cc"/>').join('');
+}
 
-  const behind = plan.filter((g) => !g.front).map((g) => xmasGiftSvg(g.kind, g.x, groundY, g.flip)).join('');
-  const front = plan.filter((g) => g.front).map((g) => xmasGiftSvg(g.kind, g.x, groundY, g.flip)).join('');
+/** Полная картинка: задние подарки, дерево с гирляндой и шарами, передние подарки. */
+function xmasTreeSvg(variant, iso, lights) {
+  const v = XMAS_TREES[variant] ? variant : 1;
+  const cfg = XMAS_TREES[v];
+  const cx = XMAS_VIEW_W / 2;
+  const groundY = XMAS_VIEW_H - 6;
+  const lightMode = XMAS_LIGHTS.indexOf(lights) >= 0 ? lights : 'auto';
+  const plan = xmasGiftPlan(iso || xmasTodayISO(), v);
+
+  const behind = plan.filter((g) => !g.front).map((g) => xmasGiftSvg(g.kind, g.x, groundY, g.flip, true)).join('');
+  const front = plan.filter((g) => g.front).map((g) => xmasGiftSvg(g.kind, g.x, groundY, g.flip, false)).join('');
+
+  /* ствол: рисуется под ярусами, поэтому виден в зазорах между ними */
+  const trunkW = cfg.trunk.w;
+  const trunk = '<g class="xmas-trunk">'
+    + '<rect x="' + (cx - trunkW / 2).toFixed(1) + '" y="' + cfg.trunk.top + '" width="' + trunkW + '" height="' + (cfg.trunk.bottom - cfg.trunk.top)
+    + '" rx="3" fill="var(--xm-trunk)"/>'
+    + '<rect x="' + (cx - trunkW / 2).toFixed(1) + '" y="' + cfg.trunk.top + '" width="' + (trunkW * 0.38).toFixed(1) + '" height="' + (cfg.trunk.bottom - cfg.trunk.top)
+    + '" rx="3" fill="rgba(255,255,255,.18)"/></g>';
 
   let tiers = '';
   let caps = '';
   let dots = '';
-  let bulbs = 0;
+  let bulb = 0;
   cfg.tiers.forEach((tier) => {
-    tiers += '<path d="' + xmasTierPath(cx, tier, cfg.apexHalf, cfg.notches) + '" fill="url(#xmBody' + cfg.snow + ')"/>';
+    tiers += '<path class="xmas-tier" d="' + xmasTierPath(cx, tier, 0.17) + '" fill="url(#xmBody' + cfg.snow + ')"/>';
     if (cfg.snow > 0) {
-      caps += '<path d="M' + (cx - tier.w * (cfg.snow === 2 ? 0.28 : 0.22)).toFixed(1) + ' ' + tier.y.toFixed(1)
-        + ' Q' + cx.toFixed(1) + ' ' + (tier.y - (cfg.snow === 2 ? 11 : 7)).toFixed(1) + ' '
-        + (cx + tier.w * (cfg.snow === 2 ? 0.28 : 0.22)).toFixed(1) + ' ' + tier.y.toFixed(1) + ' Z" fill="var(--xm-snow)"/>';
+      caps += '<path d="M' + (cx - tier.w * 0.3).toFixed(1) + ' ' + tier.y.toFixed(1)
+        + ' Q' + cx.toFixed(1) + ' ' + (tier.y - 12).toFixed(1) + ' ' + (cx + tier.w * 0.3).toFixed(1) + ' ' + tier.y.toFixed(1)
+        + ' Z" fill="var(--xm-snow)"/>';
     }
-    const count = Math.max(4, Math.round(tier.w / 19));
-    for (let i = 0; i < count; i++) {
-      const t = (i / (count - 1)) * 2 - 1;
-      const x = cx + t * tier.w * 0.34;
-      const y = tier.y + tier.h * 0.6 + Math.abs(t) * tier.h * 0.14;
-      dots += '<circle class="xmas-tdot" style="--i:' + bulbs + ';--dot:' + xmasLightColor(lightMode, bulbs) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.1"/>';
-      bulbs += 1;
-    }
+    cfg.strands.forEach((strand, si) => {
+      const count = Math.max(4, Math.round(tier.w / 18) - si);
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+        const x = cx + t * tier.w * 0.33;
+        const y = tier.y + tier.h * (0.62 - si * 0.22) + Math.abs(t) * tier.h * 0.12;
+        const color = (lightMode === 'multi' || lightMode === 'auto')
+          ? (lightMode === 'multi' ? xmasLightColor('multi', bulb, v) : strand.color)
+          : XMAS_LIGHT_FILL[lightMode];
+        dots += '<circle class="xmas-tdot" style="--i:' + bulb + ';--dot:' + color + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.1"/>';
+        bulb += 1;
+      }
+    });
   });
 
+  const widest = cfg.tiers[cfg.tiers.length - 1].w;
   let baubles = '';
   cfg.baubles.forEach((b, i) => {
-    const x = cx + b.x * last.w * 0.5;
-    const color = XMAS_BAUBLE_COLORS[i % XMAS_BAUBLE_COLORS.length];
-    baubles += '<circle class="xmas-bauble" cx="' + x.toFixed(1) + '" cy="' + b.y.toFixed(1) + '" r="' + b.r + '" fill="' + color + '"/>'
-      + '<circle class="xmas-bauble-shine" cx="' + (x - b.r * 0.32).toFixed(1) + '" cy="' + (b.y - b.r * 0.34).toFixed(1) + '" r="' + (b.r * 0.28).toFixed(1) + '" fill="#ffffff"/>';
+    const x = cx + b.x * widest * 0.5;
+    const color = cfg.palette[i % cfg.palette.length];
+    baubles += '<circle class="xmas-bauble" cx="' + x.toFixed(1) + '" cy="' + b.y + '" r="' + b.r + '" fill="' + color + '" stroke="rgba(10,14,20,0.22)" stroke-width="0.7"/>'
+      + '<circle class="xmas-bauble-shine" cx="' + (x - b.r * 0.32).toFixed(1) + '" cy="' + (b.y - b.r * 0.34).toFixed(1) + '" r="' + (b.r * 0.3).toFixed(1) + '" fill="#ffffff"/>';
   });
 
-  const trunk = '<rect x="' + (cx - cfg.trunk.w / 2).toFixed(1) + '" y="' + (trunkTop - 2).toFixed(1) + '" width="' + cfg.trunk.w
-    + '" height="' + (cfg.trunk.h + 6) + '" rx="4" fill="var(--xm-trunk)"/>'
-    + '<rect x="' + (cx - cfg.trunk.w / 2).toFixed(1) + '" y="' + (trunkTop - 2).toFixed(1) + '" width="' + (cfg.trunk.w * 0.4).toFixed(1)
-    + '" height="' + (cfg.trunk.h + 6) + '" rx="4" fill="rgba(255,255,255,.16)"/>';
-
-  const shadow = '<ellipse class="xmas-shadow" cx="' + cx + '" cy="' + (groundY + 2) + '" rx="70" ry="9"/>';
+  const starY = cfg.tiers[0].y - cfg.star * 0.85;
+  const star = xmasStarSvg(cx, starY, cfg.star);
+  const shadow = '<ellipse class="xmas-shadow" cx="' + cx + '" cy="' + (groundY + 2) + '" rx="76" ry="8"/>';
 
   return '<svg class="xmas-tree" viewBox="0 0 ' + XMAS_VIEW_W + ' ' + XMAS_VIEW_H + '" aria-hidden="true" focusable="false">'
     + '<defs>'
-    + '<linearGradient id="xmBody1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
-    + '<linearGradient id="xmBody2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.42" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
+    + '<linearGradient id="xmBody0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
+    + '<linearGradient id="xmBody2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xm-a)"/><stop offset="1" stop-color="var(--xm-b)"/></linearGradient>'
+    + '<filter id="xmBlur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.6"/></filter>'
     + '</defs>'
-    + shadow + behind + trunk + tiers + caps + baubles + front
-    + '<g class="xmas-tdots">' + dots + '</g>'
+    + shadow + behind + trunk + tiers + caps + dots + baubles
+    + (cfg.sparkles ? xmasSparklesSvg() : '')
+    + star + front
     + '</svg>';
 }
 
@@ -384,10 +486,12 @@ function xmasSnowHtml(count, sizeMin, sizeMax, prefix) {
   for (let i = 0; i < count; i++) {
     const size = (sizeMin + ((i * 37) % Math.max(1, sizeMax - sizeMin + 1))).toFixed(1);
     const left = ((i * 61 + 13) % 100).toFixed(1);
-    const dur = (11 + ((i * 29) % 13)).toFixed(1);
-    const delay = (-((i * 17) % 14)).toFixed(1);
-    const drift = (((i * 31) % 9) - 4) * 8;
-    html += '<i class="' + prefix + '" style="--x:' + left + '%;--s:' + size + 'px;--d:' + dur + 's;--t:' + delay + 's;--drift:' + drift + 'px"></i>';
+    const opacity = (0.3 + ((i * 23) % 4) * 0.09).toFixed(2);
+    const dur = (12 + ((i * 29) % 14)).toFixed(1);
+    const delay = (-((i * 17) % 16)).toFixed(1);
+    const drift = (((i * 31) % 9) - 4) * 9;
+    html += '<i class="' + prefix + '" style="--x:' + left + '%;--s:' + size + 'px;--o:' + opacity
+      + ';--d:' + dur + 's;--t:' + delay + 's;--drift:' + drift + 'px"></i>';
   }
   return html;
 }
@@ -398,6 +502,7 @@ function xmasReduceMotion() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Слой снега по всей странице — создаётся только когда оформление включено. */
 function xmasSiteSnow() {
   let layer = document.getElementById('xmasSnowSite');
   if (!layer) {
@@ -411,26 +516,60 @@ function xmasSiteSnow() {
   return layer;
 }
 
-/** Точка входа: ёлка, подарки и снег у неё (или ничего, если выключено). */
+/** Новогодний колпак на логотип и пара снежинок рядом с надписью. */
+function xmasHatHtml() {
+  return '<svg class="xmas-hat-svg" viewBox="0 0 36 32" aria-hidden="true" focusable="false">'
+    + '<path d="M7.5 21.5 C8.5 10 15 3 22 3.5 C26.5 3.8 29.5 7 29 11.5 C26 9.5 20.5 9 16 14 C13 17.4 10 20.4 7.5 21.5 Z" fill="#e5484d"/>'
+    + '<rect x="4" y="19.5" width="22" height="7" rx="3.5" transform="rotate(-9 15 23)" fill="#f7fafc"/>'
+    + '<circle cx="29.5" cy="8.5" r="4.2" fill="#f7fafc"/>'
+    + '</svg>';
+}
+
+function xmasEnsureHat() {
+  const head = document.querySelector('.side-head');
+  if (!head) return null;
+  let hat = document.getElementById('xmasHat');
+  if (!hat) {
+    hat = document.createElement('div');
+    hat.id = 'xmasHat';
+    hat.className = 'xmas-hat';
+    hat.setAttribute('aria-hidden', 'true');
+    hat.innerHTML = xmasHatHtml()
+      + '<i class="xmas-flake xmas-brand-flake flake-a"></i>'
+      + '<i class="xmas-flake xmas-brand-flake flake-b"></i>'
+      + '<i class="xmas-flake xmas-brand-flake flake-c"></i>';
+    head.appendChild(hat);
+  }
+  return hat;
+}
+
+/** Точка входа: ёлка, подарки, колпак и снег (или ничего, если выключено). */
 function renderXmas() {
   const box = document.getElementById('xmasSide');
   const on = xmasActive();
   document.documentElement.classList.toggle('xmas-on', on);
-  if (!box) return;
+  const hat = document.getElementById('xmasHat');
   if (!on) {
-    box.classList.add('hidden');
-    box.innerHTML = '';
-    box.dataset.variant = '';
+    if (hat) hat.remove();
+    const site = document.getElementById('xmasSnowSite');
+    if (site) site.remove();
+    if (box) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      box.dataset.variant = '';
+    }
     return;
   }
   const iso = xmasTodayISO();
   const variant = xmasVariantForDate(iso);
   const cfg = xmasLoad();
   document.documentElement.classList.toggle('xmas-multi', cfg.lights === 'multi');
-  document.documentElement.style.setProperty('--xmas-bulb', cfg.lights === 'multi' ? '#ffc964' : (XMAS_LIGHT_FILL[cfg.lights] || XMAS_LIGHT_FILL.warm));
+  document.documentElement.style.setProperty('--xmas-bulb', cfg.lights === 'multi' ? '#ffc964' : xmasLightColor(cfg.lights, 0, variant));
+  xmasSiteSnow();
+  xmasEnsureHat();
+  if (!box) return;
   box.classList.remove('hidden');
-  box.className = 'xmas-side variant-' + variant + ' garland-' + cfg.garland
-    + ' lights-' + cfg.lights + (xmasReduceMotion() ? ' reduce-motion' : '');
+  box.className = 'xmas-side variant-' + variant + ' garland-' + cfg.garland + ' lights-' + cfg.lights;
   box.dataset.variant = String(variant);
   box.dataset.date = iso;
   if (!box.querySelector('.xmas-snow-tree')) {
@@ -486,11 +625,11 @@ function xmasEnsureSettings() {
     + '<div class="field">'
     + '<label class="switch-row"><input type="checkbox" id="xmasToggle"' + (xmasActive() ? ' checked' : '') + '>'
     + '<span>Новогоднее оформление</span></label>'
-    + '<small class="hint">Ёлка с подарками, снег и гирлянда. Сами данные планера это не затрагивает.</small>'
+    + '<small class="hint">Ёлка с подарками, снег, гирлянда и новогодний колпак на логотипе. Данные планера это не затрагивает.</small>'
     + '</div>'
     + '<label class="field"><span>Цвет огней</span>'
     + '<select id="xmasLights">' + lights + '</select>'
-    + '<small class="hint">Тёплый, холодный или разноцветный — как на ёлке, так и в гирлянде календаря.</small>'
+    + '<small class="hint">«Как на ёлке» — у каждого варианта своя гирлянда: золотая, бело-голубая, тёплая или красно-золотая.</small>'
     + '</label>';
   const theme = dlg.querySelector('#settingsTheme');
   const anchor = theme && theme.closest ? theme.closest('.field') : null;
@@ -520,7 +659,7 @@ function xmasSetLights(lights) {
   applyXmas();
 }
 
-/** Полное применение оформления: ёлка, снег, строка, акценты в календарях. */
+/** Полное применение оформления: ёлка, колпак, снег, строка, акценты в календарях. */
 function applyXmas() {
   renderXmas();
   renderXmasPost();
@@ -567,7 +706,6 @@ function xmasBind() {
   window.addEventListener('focus', xmasRefreshIfDayChanged);
   window.setInterval(xmasRefreshIfDayChanged, 60000);
   xmasDayStamp = xmasTodayISO();
-  xmasSiteSnow();
 }
 
 if (typeof document !== 'undefined') {
@@ -588,6 +726,9 @@ window.XmasStyle = {
   lights: XMAS_LIGHTS.slice(),
   lightLabels: XMAS_LIGHT_LABELS,
   gifts: XMAS_GIFTS.length,
+  giftList: XMAS_GIFTS,
+  trees: XMAS_TREES,
+  view: { w: XMAS_VIEW_W, h: XMAS_VIEW_H },
   load: xmasLoad,
   save: xmasSave,
   active: xmasActive,
@@ -604,6 +745,8 @@ window.XmasStyle = {
   render: renderXmas,
   renderPost: renderXmasPost,
   ensureSettings: xmasEnsureSettings,
+  ensureHat: xmasEnsureHat,
   treeHtml: function (variant, iso, lights) { return xmasTreeSvg(variant, iso, lights); },
+  starHtml: function (r) { return xmasStarSvg(20, 20, r || 11); },
   reduceMotion: xmasReduceMotion
 };

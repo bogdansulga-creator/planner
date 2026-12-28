@@ -6,8 +6,10 @@
    Ничего в основных стилях от этого файла не зависит: всё под html.xmas-on.
    ========================================================================== */
 
-/* Ёлка стоит в правой части сайдбара, поверх фона, но ПОД пунктами меню.
-   Поэтому сайдбару нужна своя система координат (только на десктопе). */
+/* Ёлка стоит в правой части сайдбара: справа от подписей меню и выше
+   мини-календаря, поэтому кнопка «+», пункты «Сегодня»/«Календарь»,
+   мини-календарь и список проектов остаются свободными.
+   Слой выше подсветки пунктов, но клики сквозь него проходят. */
 @media (min-width: 641px) {
   .sidebar { position: relative; }
 }
@@ -15,60 +17,68 @@
 
 .xmas-side {
   position: absolute;
-  top: 2px; right: 10px;
-  width: 94px; height: 158px;
-  z-index: 0;
+  top: 2px; right: 8px;
+  width: 160px; height: 158px;
+  z-index: 6;
   pointer-events: none; /* кликабельна только звезда */
   user-select: none;
 }
 .xmas-side.hidden { display: none; }
 .xmas-tree-wrap { position: absolute; inset: 0; }
-.xmas-tree { display: block; width: 100%; height: 100%; overflow: visible; opacity: 0.94; }
+.xmas-tree { display: block; width: 100%; height: 100%; overflow: visible; opacity: 0.96; }
+.xmas-shadow { fill: rgba(0, 0, 0, 0.2); }
+html[data-theme="light"] .xmas-shadow { fill: rgba(32, 48, 74, 0.12); }
 
 /* --------------------------- Палитры четырёх ёлок ------------------------ */
+/* 1 — классическая зелёная: красные и золотые шары, золотая гирлянда. */
 .xmas-side.variant-1 {
-  --xm-a: #4fa364; --xm-b: #21573a; --xm-snow: #eaf6ff; --xm-trunk: #6b4a30;
-  --xm-star: #ffd76a; --xm-star-glow: #ffd76a;
+  --xm-a: #3fae52; --xm-b: #14532d; --xm-snow: #ffffff; --xm-trunk: #7a5230;
+  --xm-star: #ffd23f; --xm-star-glow: #ffd23f;
 }
+/* 2 — зелёная со снегом: белые шапки на ярусах, серебристо-голубые шары. */
 .xmas-side.variant-2 {
-  --xm-a: #5aa86b; --xm-b: #245c3c; --xm-snow: #f4fbff; --xm-trunk: #6a4a38;
-  --xm-star: #fff0b8; --xm-star-glow: #cfe9ff;
+  --xm-a: #4aa85e; --xm-b: #175a37; --xm-snow: #ffffff; --xm-trunk: #6b4a38;
+  --xm-star: #f4fbff; --xm-star-glow: #cfe9ff;
 }
+/* 3 — тёплая золотистая: приглушённая зелень, тёплые огни, золотые шары. */
 .xmas-side.variant-3 {
-  --xm-a: #6ba65a; --xm-b: #2f5c2c; --xm-snow: #eef8e9; --xm-trunk: #7a5330;
-  --xm-star: #ffd76a; --xm-star-glow: #ffd76a;
+  --xm-a: #93a24a; --xm-b: #454f1d; --xm-snow: #fff6e0; --xm-trunk: #7a5a2e;
+  --xm-star: #ffe066; --xm-star-glow: #ffcf6a;
 }
+/* 4 — новогодняя (31 декабря и 1 января): красно-золотая, самая нарядная. */
 .xmas-side.variant-4 {
-  --xm-a: #f2d489; --xm-b: #a9762a; --xm-snow: #fff6e2; --xm-trunk: #6b4a30;
-  --xm-star: #fff1bd; --xm-star-glow: #ffcf6a;
+  --xm-a: #35a44b; --xm-b: #0f3d22; --xm-snow: #ffffff; --xm-trunk: #6b4a30;
+  --xm-star: #ffe066; --xm-star-glow: #ffb703;
 }
-html[data-theme="light"] .xmas-side.variant-1 { --xm-a: #3f8a53; --xm-b: #1b4a2e; --xm-snow: #ffffff; --xm-star: #eaa92c; }
-html[data-theme="light"] .xmas-side.variant-2 { --xm-a: #4b9159; --xm-b: #1f4a30; --xm-snow: #ffffff; --xm-star: #e0a833; }
-html[data-theme="light"] .xmas-side.variant-3 { --xm-a: #56903f; --xm-b: #26491f; --xm-snow: #ffffff; --xm-star: #e0a833; }
-html[data-theme="light"] .xmas-side.variant-4 { --xm-a: #e5c473; --xm-b: #8f621f; --xm-snow: #ffffff; --xm-star: #dfa02c; }
+html[data-theme="light"] .xmas-side.variant-1 { --xm-a: #2f8f42; --xm-b: #0f3d22; --xm-star: #e5a410; }
+html[data-theme="light"] .xmas-side.variant-2 { --xm-a: #3a8c4c; --xm-b: #12492c; --xm-star: #dfeefb; }
+html[data-theme="light"] .xmas-side.variant-3 { --xm-a: #7c8a37; --xm-b: #3a4317; --xm-star: #e0ab1c; }
+html[data-theme="light"] .xmas-side.variant-4 { --xm-a: #2b8a3d; --xm-b: #0b331c; --xm-star: #e8b81c; }
 
-.xmas-shadow { fill: rgba(0, 0, 0, 0.18); }
-html[data-theme="light"] .xmas-shadow { fill: rgba(32, 48, 74, 0.1); }
-
-/* --------------------------- Шарики и огни ------------------------------ */
+/* --------------------------- Шары, огни, блёстки ------------------------ */
 .xmas-tdot { fill: var(--dot, var(--xmas-bulb, #ffc964)); }
 .xmas-bauble-shine { opacity: 0.75; }
+.xmas-sparkle { opacity: 0.85; animation: xmSpark 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * 0.5s); }
 
 /* --------------------------- Звезда (кликабельна) ------------------------ */
 .xmas-star {
   position: absolute;
-  top: -6px; left: 50%;
+  top: -2px; left: 50%;
   transform: translateX(-50%);
-  width: 34px; height: 34px;
-  padding: 5px;
+  width: 38px; height: 38px;
+  padding: 4px;
   display: grid; place-items: center;
   background: none; border: 0; border-radius: 50%;
   pointer-events: auto;
   cursor: pointer;
   transition: transform 0.18s ease;
 }
-.xmas-star svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 7px var(--xm-star-glow)); animation: xmTwinkle 3.6s ease-in-out infinite; }
-.xmas-star:hover { transform: translateX(-50%) scale(1.14); }
+.xmas-star svg {
+  width: 100%; height: 100%; overflow: visible;
+  filter: drop-shadow(0 0 6px var(--xm-star-glow));
+  animation: xmTwinkle 3.6s ease-in-out infinite;
+}
+.xmas-star:hover { transform: translateX(-50%) scale(1.12); }
 .xmas-star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* -------------------------------- Гирлянда ------------------------------- */
@@ -80,42 +90,49 @@ html[data-theme="light"] .xmas-shadow { fill: rgba(32, 48, 74, 0.1); }
 .garland-multicolor .xmas-tdot { animation: xmBlink 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.14s); }
 
 @keyframes xmBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-@keyframes xmTwinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes xmTwinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes xmSpark { 0%, 100% { opacity: 0.15; transform: scale(0.7); } 50% { opacity: 0.95; transform: scale(1.15); } }
+@keyframes xmGlow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.5; } }
 
-/* --------------- Гирлянда у заголовков календарей (без JS) --------------- */
+/* ------------- Гирлянда с лампочками в заголовках календарей ------------ */
+/* Тот же стиль, что у огней на ёлке: провод и лампочки, цвет — из настройки. */
+:root {
+  --xmas-garland-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='10'><path d='M0 1.4 Q6.5 4.8 13 1.4 T26 1.4' stroke='white' stroke-width='1.3' fill='none' stroke-linecap='round'/><circle cx='4.6' cy='6.6' r='2.6' fill='white'/><circle cx='21.4' cy='6.6' r='2.6' fill='white'/></svg>");
+}
 html.xmas-on .cal-head h2::after,
 html.xmas-on .mini-head .mini-title::after {
   content: '';
   position: absolute;
-  left: 1px; right: 1px; bottom: -6px;
-  height: 6px;
-  border-radius: 3px;
-  background-image: radial-gradient(circle, var(--xmas-bulb, #ffc964) 0 2.1px, transparent 2.5px);
-  background-size: 13px 6px;
-  background-repeat: repeat-x;
-  opacity: 0.9;
-  animation: xmGlow 2.6s ease-in-out infinite;
+  left: 2px; right: 2px; bottom: -11px;
+  height: 10px;
+  background: var(--xmas-bulb, #ffc964);
+  -webkit-mask-image: var(--xmas-garland-mask);
+  mask-image: var(--xmas-garland-mask);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 26px 10px;
+  mask-size: 26px 10px;
+  opacity: 0.92;
+  pointer-events: none;
+  animation: xmGlow 2.8s ease-in-out infinite;
 }
 html.xmas-on.xmas-multi .cal-head h2::after,
 html.xmas-on.xmas-multi .mini-head .mini-title::after {
-  background-image: radial-gradient(circle, #ffc964 0 2.1px, transparent 2.5px),
-    radial-gradient(circle, #7fd0ff 0 2.1px, transparent 2.5px),
-    radial-gradient(circle, #ff8fa6 0 2.1px, transparent 2.5px);
-  background-size: 39px 6px, 39px 6px, 39px 6px;
-  background-position: 0 0, 13px 0, 26px 0;
+  background: linear-gradient(90deg, #ffc964 0 33.3%, #7fd0ff 33.3% 66.6%, #ff8fa6 66.6% 100%);
+  background-size: 39px 10px;
+  background-repeat: repeat-x;
 }
-@keyframes xmGlow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.5; } }
 /* Заголовок сжимается по тексту, чтобы гирлянда шла ровно под названием месяца,
    а не через всю шапку. Раскладка шапки при этом не меняется. */
 .cal-head h2 { position: relative; flex: 0 0 auto; margin-right: auto; }
 .mini-head .mini-title { position: relative; flex: 0 0 auto; margin-left: auto; margin-right: auto; }
 
 /* --------------------------- Акценты в календарях ----------------------- */
-.xmas-mark { margin-left: 3px; font-size: 0.82em; line-height: 1; vertical-align: 1px; }
-.xmas-mark-star { color: #e6a52a; }
-.xmas-mark-snow { color: #66a9e0; }
-html[data-theme="light"] .xmas-mark-star { color: #c98a12; }
-html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; }
+.xmas-mark { margin-left: 3px; font-size: 0.9em; line-height: 1; vertical-align: 1px; }
+.xmas-mark-star { color: #ffd23f; text-shadow: 0 0 5px rgba(255, 210, 63, 0.55); }
+.xmas-mark-snow { color: #9ccdf5; text-shadow: 0 0 5px rgba(156, 205, 245, 0.5); }
+html[data-theme="light"] .xmas-mark-star { color: #d9930c; text-shadow: none; }
+html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; text-shadow: none; }
 
 /* ------------------------- Строка «до Нового года» ---------------------- */
 .xmas-today-note {
@@ -133,10 +150,29 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; }
 }
 .xmas-today-note::before { content: '\2744'; color: #7fb6e8; font-size: 14px; }
 
+/* --------------------- Колпак на логотипе и снежинки -------------------- */
+.xmas-hat {
+  position: absolute;
+  left: 5px; top: -1px;
+  width: 30px; height: 27px;
+  z-index: 3;
+  pointer-events: none;
+}
+.xmas-hat-svg {
+  width: 100%; height: 100%;
+  overflow: visible;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.xmas-brand-flake { top: 6px; }
+.xmas-brand-flake.flake-a { --x: 108px; --s: 9px; --o: 0.5; --d: 17s; --t: -4s; --drift: 6px; }
+.xmas-brand-flake.flake-b { --x: 150px; --s: 7px; --o: 0.42; --d: 21s; --t: -11s; --drift: -6px; top: 24px; }
+.xmas-brand-flake.flake-c { --x: 198px; --s: 8px; --o: 0.36; --d: 19s; --t: -8s; --drift: 5px; top: 14px; }
+
 /* --------------------------------- Снег --------------------------------- */
 .xmas-flake {
   position: absolute;
-  top: -8%;
+  top: -10%;
   left: var(--x, 50%);
   width: var(--s, 14px);
   height: var(--s, 14px);
@@ -147,7 +183,7 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; }
   mask-repeat: no-repeat;
   -webkit-mask-size: contain;
   mask-size: contain;
-  opacity: 0.75;
+  opacity: var(--o, 0.45);
   animation: xmFall var(--d, 14s) linear infinite;
   animation-delay: var(--t, 0s);
 }
@@ -160,19 +196,24 @@ html[data-theme="light"] .xmas-mark-snow { color: #3f8ac9; }
   --flake: #eaf3ff;
   --flake-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><path d='M12 2v20M3.8 6.8l16.4 10.4M20.2 6.8L3.8 17.2'/><path d='M12 5.6l2.4-2.4M12 5.6L9.6 3.2M12 18.4l2.4 2.4M12 18.4l-2.4 2.4'/></g></svg>");
 }
+/* Снег вокруг ёлки и подарков: меньше снежинки, та же область, что у ёлки. */
 .xmas-snow-tree {
   position: absolute;
-  inset: -6px;
+  top: 0; right: -4px; bottom: -4px; left: -4px;
   overflow: hidden;
   --flake: #f2f8ff;
 }
-.xmas-snow-tree .xmas-flake { width: var(--s, 8px); height: var(--s, 8px); opacity: 0.85; }
+.xmas-snow-tree .xmas-flake { top: -14%; }
 html[data-theme="light"] .xmas-snow-site { --flake: #6f9dc9; }
-html[data-theme="light"] .xmas-snow-tree { --flake: #a9c8e4; }
+html[data-theme="light"] .xmas-snow-tree { --flake: #9dc0de; }
 
+/* Падение с покачиванием: одна CSS-анимация, без JS-цикла. */
 @keyframes xmFall {
-  0% { transform: translate3d(0, -10%, 0) rotate(0deg); }
-  100% { transform: translate3d(var(--drift, 0px), 115%, 0) rotate(180deg); }
+  0% { transform: translate3d(0, -12%, 0) rotate(0deg); }
+  25% { transform: translate3d(calc(var(--drift, 0px) * 0.7), 22%, 0) rotate(46deg); }
+  50% { transform: translate3d(calc(var(--drift, 0px) * -0.3), 50%, 0) rotate(92deg); }
+  75% { transform: translate3d(calc(var(--drift, 0px) * 0.55), 78%, 0) rotate(138deg); }
+  100% { transform: translate3d(calc(var(--drift, 0px) * -0.2), 112%, 0) rotate(184deg); }
 }
 
 /* --------------------------- Раздел в настройках ------------------------ */
@@ -181,24 +222,20 @@ html[data-theme="light"] .xmas-snow-tree { --flake: #a9c8e4; }
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.xmas-settings h3 { margin: 0 0 10px; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.xmas-settings h3 {
+  margin: 0 0 10px;
+  font-size: 13px; font-weight: 650;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
 
 /* ----------------------------- Уменьшение движения --------------------- */
 @media (prefers-reduced-motion: reduce) {
   .xmas-snow-site, .xmas-snow-tree { display: none; }
-  .xmas-tdot, .xmas-bauble, .xmas-star svg,
+  .xmas-tdot, .xmas-bauble, .xmas-sparkle, .xmas-star svg,
+  .xmas-brand-flake,
   html.xmas-on .cal-head h2::after,
   html.xmas-on .mini-head .mini-title::after { animation: none !important; }
-}
-
-/* ------------------------- Размер под низкие окна ---------------------- */
-@media (max-height: 820px) {
-  .xmas-side { width: 86px; height: 144px; top: 2px; right: 8px; }
-  .xmas-star { width: 26px; height: 26px; }
-}
-@media (max-height: 700px) {
-  .xmas-side { width: 76px; height: 128px; }
-  .xmas-star { width: 22px; height: 22px; }
 }
 
 /* На узких экранах сайдбар — выдвижное меню: большую ёлку там не рисуем. */
