@@ -58,6 +58,7 @@ let searchTimer = null;
 function renderAll() {
   refreshTodayHighlight();
   renderSidebar();
+  if (typeof renderXmas === 'function') renderXmas();
   if (ui.view === 'today') renderTodayView();
   else renderProjectView();
   renderTimerPill();
@@ -68,6 +69,7 @@ function renderAll() {
     renderCalendar();
     renderCalendarDay();
   }
+  if (typeof renderXmasPost === 'function') renderXmasPost();
 }
 
 function renderSidebar() {
@@ -876,7 +878,8 @@ function calendarCellHtml(date, isWeek, today, limitArg) {
   }
 
   return '<div class="' + classes.join(' ') + '" data-act="cal-cell" data-date="' + iso + '">'
-    + '<div class="cal-daytop"><span class="cal-daynum">' + date.getDate() + '</span>'
+    + '<div class="cal-daytop"><span class="cal-daynum">' + date.getDate()
+    + (typeof xmasMarkHtml === 'function' ? xmasMarkHtml(iso) : '') + '</span>'
     + (events.length ? '<span class="cal-count">' + events.length + '</span>' : '')
     + '</div>'
     + '<div class="cal-events" data-events="' + iso + '">' + eventsHtml + '</div>'
@@ -1053,7 +1056,8 @@ function miniCalendarHtml() {
     if (iso === today) classes.push('today');
     if (hasEvents) classes.push('has');
     if (iso === ui.miniDay) classes.push('open');
-    html += '<button type="button" class="' + classes.join(' ') + '" data-act="mini-day" data-date="' + iso + '">' + day + '</button>';
+    html += '<button type="button" class="' + classes.join(' ') + '" data-act="mini-day" data-date="' + iso + '">' + day
+      + (typeof xmasMarkHtml === 'function' ? xmasMarkHtml(iso) : '') + '</button>';
   }
   html += '</div>';
   return html;
